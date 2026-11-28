@@ -60,7 +60,7 @@ import {
   BlockEditInfo,
   SortType,
 } from "../utils/dataTypes";
-import { AppSettingType, getAppSetting } from "../app/settings";
+import { AppSettingType, getAppSetting } from "../utils/appSettings";
 import * as Location from "expo-location";
 import { useLocation, LocationProvider } from "../utils/location";
 import { CollectionSummary } from "./CollectionSummary";

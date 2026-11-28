@@ -40,6 +40,7 @@ import { ShareIntent } from "../hooks/useShareIntent";
 import {
   ArenaChannelInfo,
   createBlock as createBlockArena,
+  createChannel,
   getBlock as getBlockArena,
   getChannelInfo,
   getChannelInfoFromUrl,
@@ -51,6 +52,8 @@ import {
 import {
   CollectionToReviewKey,
   getLastSyncedInfoForChannel,
+  getPendingArenaAutoLinks,
+  setPendingArenaAutoLinks,
   getLastSyncedRemoteInfo,
   updateLastSyncedInfoForChannel,
   useStickyValue,
@@ -105,6 +108,14 @@ import {
   isArenaUploadErrorBlock,
 } from "./arenaRecovery";
 import { useIsAppActive } from "./appActivity";
+import { AppSettingType, getAppSetting } from "./appSettings";
+import {
+  ArenaAutoLinkDeps,
+  autoLinkNewCollection,
+  queuePendingArenaAutoLink,
+  retryPendingArenaAutoLinks,
+  shouldAutoLinkNewCollection,
+} from "./arenaAutoLink";
 
 function openDatabase() {
   if (Platform.OS === "web") {
@@ -451,6 +462,7 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
   const [selectedReviewCollection, setSelectedReviewCollection] =
     useStickyValue<string | null>(CollectionToReviewKey, null);
   const queuedBlocksToSync = useRef<Set<string>>(new Set<string>());
+  const arenaAutoLinksInFlight = useRef<Set<string>>(new Set<string>());
   const isAppActive = useIsAppActive();
 
   // Ref to keep track of whether the sync is already running
@@ -515,6 +527,19 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
       await syncWithArena();
     });
   }, [arenaAccessToken, currentUser?.id]);
+
+  useEffect(() => {
+    // Retry auto-created Are.na channels once connectivity returns.
+    if (
+      !isConnected ||
+      !arenaAccessToken ||
+      getPendingArenaAutoLinks().length === 0 ||
+      !getAppSetting(AppSettingType.AutoSyncNewCollectionsToArena)
+    ) {
+      return;
+    }
+    void debouncedTriggerBlockSync();
+  }, [isConnected, arenaAccessToken]);
 
   const queryClient = useQueryClient();
 
@@ -1127,8 +1152,43 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
       ],
     );
 
-    return result.lastInsertRowId.toString();
+    const collectionId = result.lastInsertRowId.toString();
+    maybeAutoLinkNewCollection(collectionId, collection);
+    return collectionId;
   };
+
+  // Mirrors "Link to Are.na" for brand-new collections when the setting is on.
+  // Runs in the background so local creation never waits on (or fails with) the network.
+  function maybeAutoLinkNewCollection(
+    collectionId: string,
+    collection: CollectionInsertInfo,
+  ) {
+    if (
+      !arenaAccessToken ||
+      !shouldAutoLinkNewCollection({
+        enabled: getAppSetting(AppSettingType.AutoSyncNewCollectionsToArena),
+        arenaAccessToken,
+        remoteSourceType: collection.remoteSourceType,
+      })
+    ) {
+      return;
+    }
+    const deps = getArenaAutoLinkDeps(arenaAccessToken);
+    if (!isConnected) {
+      // Picked up by trySyncPendingArenaBlocks once back online.
+      queuePendingArenaAutoLink(deps.store, collectionId);
+      return;
+    }
+    void autoLinkNewCollection(
+      { collectionId, title: collection.title },
+      deps,
+    ).then((linked) => {
+      if (linked) {
+        // Sync any blocks added to the collection before the link landed.
+        void debouncedTriggerBlockSync();
+      }
+    });
+  }
 
   const createCollectionMutation = useMutation({
     mutationFn: createCollectionBase,
@@ -1716,6 +1776,28 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
   });
   const updateCollection = updateCollectionMutation.mutateAsync;
 
+  function getArenaAutoLinkDeps(accessToken: string): ArenaAutoLinkDeps {
+    return {
+      accessToken,
+      store: { get: getPendingArenaAutoLinks, set: setPendingArenaAutoLinks },
+      inFlight: arenaAutoLinksInFlight.current,
+      // Uses the channel defaults from "Link to Are.na" (private visibility).
+      createChannel,
+      linkCollection: (collectionId, remoteSourceInfo) =>
+        updateCollection({
+          collectionId,
+          editInfo: {
+            remoteSourceType: RemoteSourceType.Arena,
+            remoteSourceInfo,
+          },
+          // The channel was just created from this collection's title, so
+          // there is nothing to send back to Are.na.
+          ignoreRemoteUpdate: true,
+        }),
+      onError: logError,
+    };
+  }
+
   // NOTE: this deliberately does not update remote sources because that is always handled
   // in the create block calls preceding this.
   async function addConnectionsToCollection({
@@ -1897,6 +1979,19 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
     // return early if no internet
     if (!isConnected) {
       return;
+    }
+
+    // Phase 0: Create channels for new collections whose auto-link failed or
+    // happened offline, so their pending blocks are synced in phase 1.
+    if (getAppSetting(AppSettingType.AutoSyncNewCollectionsToArena)) {
+      try {
+        await retryPendingArenaAutoLinks({
+          ...getArenaAutoLinkDeps(arenaAccessToken),
+          getCollection,
+        });
+      } catch (err) {
+        logError(err);
+      }
     }
 
     // Phase 1: Sync pending block creates.
