@@ -283,10 +283,7 @@ function TextForageViewContent({
     useState<string[]>(DefaultPlaceholders);
   const insets = useSafeAreaInsets();
   const bottomTabHeight = useBottomTabBarHeight();
-  const keyboard = useAnimatedKeyboard({
-    isStatusBarTranslucentAndroid: true,
-  });
-  const [messageBarKeyboardPadding, setMessageBarKeyboardPadding] = useState(0);
+  const keyboard = useAnimatedKeyboard();
   const [textFocused, setTextFocused] = useState(false);
   const showCamera = getAppSetting(AppSettingType.ShowCameraInTextingView);
 
@@ -333,12 +330,7 @@ function TextForageViewContent({
   const translateStyle = useAnimatedStyle(() => {
     return {
       paddingBottom: textFocused
-        ? keyboard.height.value -
-          (Platform.OS === "android"
-            ? messageBarKeyboardPadding
-            : Platform.OS === "ios"
-              ? bottomTabHeight
-              : 0)
+        ? keyboard.height.value - (Platform.OS === "ios" ? bottomTabHeight : 0)
         : 0,
     };
   }, [keyboard.height, textFocused]);
@@ -805,12 +797,6 @@ function TextForageViewContent({
           borderTopStartRadius={4}
           borderRadius={4}
           elevation="$2"
-          onLayout={(evt) => {
-            if (messageBarKeyboardPadding > 0) {
-              return;
-            }
-            setMessageBarKeyboardPadding(evt.nativeEvent.layout.height - 12);
-          }}
           backgroundColor="$background"
         >
           {/* Collection Context Row: "In:" indicator + @ mention chips */}
@@ -1084,8 +1070,6 @@ function TextForageViewContent({
             </YStack>
             <StyledTextArea
               key={textInputKey}
-              // NOTE: idk why but the padding is huge on android lol
-              padding={Platform.OS === "android" ? "$2" : undefined}
               paddingRight="$6"
               placeholder={textPlaceholder}
               minHeight={undefined}

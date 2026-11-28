@@ -10,7 +10,6 @@ import {
 
 import { withLayoutContext } from "expo-router";
 import { NetworkProvider } from "../utils/network";
-import * as NavigationBar from "expo-navigation-bar";
 import { TransitionPresets } from "@react-navigation/stack";
 import {
   DarkTheme,
@@ -25,7 +24,6 @@ import { useContext, useEffect } from "react";
 import {
   InteractionManager,
   Keyboard,
-  Platform,
   useColorScheme,
 } from "react-native";
 import { HoldMenuProvider } from "react-native-hold-menu";
@@ -99,14 +97,6 @@ export default function RootLayout() {
     }
   }, [loaded]);
 
-  useEffect(() => {
-    if (Platform.OS === "android") {
-      NavigationBar.setBackgroundColorAsync(
-        colorScheme === "light" ? "white" : "black",
-      );
-    }
-  }, [colorScheme]);
-
   if (!loaded) {
     return null;
   }
@@ -136,13 +126,7 @@ export default function RootLayout() {
                               <ArenaBackgroundPullRegistration />
                               <DatabaseProvider>
                                 <RootLayoutNav />
-                                <StatusBar
-                                  style="auto"
-                                  // NOTE: idk why "auto" doesn't properly change color on Android.
-                                  backgroundColor={
-                                    colorScheme === "light" ? "white" : "black"
-                                  }
-                                />
+                                <StatusBar style="auto" />
                               </DatabaseProvider>
                             </UserProvider>
                         </HoldMenuProvider>
@@ -174,8 +158,6 @@ function ArenaBackgroundPullRegistration() {
   return null;
 }
 
-const ParentStackComponent = Platform.OS === "android" ? JsStack : Stack;
-
 function RootLayoutNav() {
   const { shareIntent, resetShareIntent } = useShareIntent();
   const { setShareIntent } = useContext(DatabaseContext);
@@ -189,7 +171,7 @@ function RootLayoutNav() {
   useMilestoneCheck();
 
   return (
-    <ParentStackComponent>
+    <Stack>
       <Stack.Screen
         name="(tabs)"
         options={{
@@ -297,26 +279,13 @@ function RootLayoutNav() {
           headerTransparent: true,
         }}
       />
-      {Platform.OS === "android" ? (
-        <JsStack.Screen
-          name="block/[id]/connect"
-          options={{
-            presentation: "modal",
-            // Very laggy on ios using the preset
-            ...TransitionPresets.ModalPresentationIOS,
-            gestureEnabled: true,
-            headerLeft: () => null,
-          }}
-        />
-      ) : (
-        <Stack.Screen
-          name="block/[id]/connect"
-          options={{
-            presentation: "modal",
-            headerLeft: () => null,
-          }}
-        />
-      )}
-    </ParentStackComponent>
+      <Stack.Screen
+        name="block/[id]/connect"
+        options={{
+          presentation: "modal",
+          headerLeft: () => null,
+        }}
+      />
+    </Stack>
   );
 }

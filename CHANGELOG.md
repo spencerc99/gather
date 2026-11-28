@@ -13,6 +13,10 @@ All notable changes to Gather will be documented in this file.
 - **Multi-item saves**: Submitting several photos or notes at once no longer saves only the first one. Partial failures now show an alert instead of silently dropping items.
 - **Resuming the app**: Lower memory use in long feeds so iOS is less likely to close Gather in the background, and Gather reopens the tab you were on.
 
+### Changed
+
+- **iOS Only**: Gather is now iOS-only. Android builds, config, and Android-specific code paths have been removed.
+
 ## [1.3.6] - 2026-08-04
 
 ### Added

@@ -32,7 +32,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Keyboard, Platform, useColorScheme } from "react-native";
+import { Keyboard, useColorScheme } from "react-native";
 import * as FileSystem from "expo-file-system";
 import { PHOTOS_FOLDER } from "../utils/blobs";
 import { ensure } from "../utils/react";
@@ -225,8 +225,6 @@ export function EditModeText({
         autogrow
         onSubmitEditing={() => commitEdit(editableContent)}
         paddingRight="$9"
-        // so dumb that android renders text vertically aligned in center
-        verticalAlign={Platform.OS === "android" ? "top" : undefined}
         ellipse
         // TODO: padding is weird here. It doesn't animate properly when it goes from full to 0 when there is no text, so we have to manually specify a smaller padding here..
         {...{
@@ -364,8 +362,6 @@ export function EditableTextOnClick({
               }}
               onSubmitEditing={() => commitEdit(editableContent)}
               paddingRight="$9"
-              // so dumb that android renders text vertically aligned in center
-              verticalAlign={Platform.OS === "android" ? "top" : undefined}
               ellipse
               // TODO: padding is weird here. It doesn't animate properly when it goes from full to 0 when there is no text, so we have to manually specify a smaller padding here..
               {...{
