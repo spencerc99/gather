@@ -13,7 +13,7 @@ import {
   useRef,
   useCallback,
 } from "react";
-import { GetProps } from "tamagui";
+import { GetProps, type ImageProps } from "tamagui";
 import { StyleProps } from "react-native-reanimated";
 import { ErrorsContext } from "../utils/errors";
 import { useFocusEffect } from "expo-router";
@@ -117,9 +117,8 @@ export function MediaView({
         return Boolean(media) ? (
           <AspectRatioImage
             uri={media}
-            // TODO: types
             otherProps={{
-              ...style,
+              ...(style as Omit<ImageProps, "source">),
             }}
           />
         ) : null;
@@ -127,9 +126,8 @@ export function MediaView({
         const image = (
           <AspectRatioImage
             uri={media}
-            // TODO: types
             otherProps={{
-              ...style,
+              ...(style as Omit<ImageProps, "source">),
             }}
           />
         );

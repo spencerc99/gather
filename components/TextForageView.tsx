@@ -981,7 +981,7 @@ function TextForageViewContent({
                           {collection.title}
                         </StyledText>
                         <StyledText metadata>
-                          {collection.itemCount} items
+                          {collection.numBlocks} items
                         </StyledText>
                       </XStack>
                     </TouchableOpacity>

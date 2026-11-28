@@ -75,6 +75,7 @@ export function CollectionSummary({
             otherProps={{
               aspectRatio: 1,
               resizeMode: "cover",
+              // @ts-expect-error radius tokens are untyped without a registered tamagui config
               borderRadius: "$2",
               height: 40,
               width: 40,
@@ -128,6 +129,7 @@ export function CollectionThumbnail({
         otherProps={{
           aspectRatio: 1,
           resizeMode: "cover",
+          // @ts-expect-error radius tokens are untyped without a registered tamagui config
           borderRadius: "$2",
           // account for the border lmfao this is insane code.
           width: 98,

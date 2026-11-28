@@ -440,6 +440,8 @@ export function transformChannelUrlToApiUrl(url: string): string {
   return `${ArenaChannelsApi}/${channel}`;
 }
 
+function escapeArenaStrings(str: string): string;
+function escapeArenaStrings(str?: string): string | undefined;
 function escapeArenaStrings(str?: string): string | undefined {
   if (!str) {
     return str;
@@ -675,7 +677,7 @@ export async function getChannelInfoFromUrl(
 ): Promise<ArenaChannelInfo> {
   const channelBaseUrl = transformChannelUrlToApiUrl(url);
   console.log("getting arena info from url", channelBaseUrl);
-  const authHeaders = accessToken
+  const authHeaders: Record<string, string> = accessToken
     ? { Authorization: `Bearer ${accessToken}` }
     : {};
 
@@ -1445,14 +1447,18 @@ export function rawArenaBlocksToBlockInsertInfo(
   // sync cycle once Arena finishes processing them.
   return arenaBlocks
     .filter((block) => {
-      const blockClass = block.class ?? (block as any).type;
+      // Are.na can return classes (PendingBlock, Channel) outside ArenaClass.
+      const blockClass: string = block.class ?? (block as any).type;
       if (blockClass === "PendingBlock") {
         console.log(
           `[Arena Sync] Skipping PendingBlock arena_id=${block.id} title="${block.title}"`,
         );
         return false;
       }
-      if (block.base_class === "Channel" || blockClass === "Channel") {
+      if (
+        (block.base_class as string) === "Channel" ||
+        blockClass === "Channel"
+      ) {
         console.log(
           `[Arena Sync] Skipping Channel arena_id=${block.id} title="${block.title}"`,
         );

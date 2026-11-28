@@ -9,8 +9,10 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "jest --watchAll",
+    "test:ci": "jest --ci",
     "eslint-fix": "eslint --fix .",
     "typecheck": "tsc",
+    "check": "npm run typecheck && npm run test:ci",
     "postinstall": "patch-package",
     "android": "expo run:android",
     "build-ios": "EAS_LOCAL_BUILD_ARTIFACTS_DIR=\"./builds\" eas build -p ios --local --non-interactive",
@@ -101,7 +103,10 @@
   },
   "overrides": {
     "react-refresh": "~0.14.0",
-    "@expo/config-plugins": "~10.1.1"
+    "@expo/config-plugins": "~10.1.1",
+    "expo-config-plugin-ios-share-extension": {
+      "react-native": "$react-native"
+    }
   },
   "resolutions": {
     "react-refresh": "~0.14.0"

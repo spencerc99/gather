@@ -2,7 +2,7 @@ import { Label, ScrollView, Switch, XStack, YStack } from "tamagui";
 import { getItem, setItem } from "../utils/mmkv";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFixExpoRouter3NavigationTitle } from "../utils/router";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type JSX } from "react";
 import { Separator } from "tamagui";
 import { StyledText } from "../components/Themed";
 import { CollectionSelect } from "../components/CollectionSelect";
@@ -30,6 +30,7 @@ interface AppSettingTypeToValueType {
   [AppSettingType.ShowCameraInTextingView]: boolean;
   [AppSettingType.PromptsCollection]: string | null;
   [AppSettingType.DefaultCollection]: string | null;
+  [AppSettingType.LocationEnabled]: boolean;
 }
 
 export function getAppSetting<T extends AppSettingType>(

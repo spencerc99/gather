@@ -8,7 +8,7 @@ import { useFixExpoRouter3NavigationTitle } from "../utils/router";
 const ArenaChangelogChannel = "2938095";
 
 export default function Changelog() {
-  const { data, isLoading, isFetchingNextPage, fetchMore } =
+  const { data, isFetchingNextPage, fetchMore } =
     useArenaChannelBlocks(ArenaChangelogChannel);
   useFixExpoRouter3NavigationTitle();
 
@@ -35,7 +35,6 @@ export default function Changelog() {
       <BlockTexts
         fetchMoreBlocks={fetchMore}
         blocks={blocks || null}
-        isLoading={isLoading}
         isFetchingNextPage={isFetchingNextPage}
       />
     </SafeAreaView>

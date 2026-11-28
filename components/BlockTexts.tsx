@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { DatabaseContext } from "../utils/db";
-import { Block, Collection, CollectionBlock } from "../utils/dataTypes";
+import { Block, Collection } from "../utils/dataTypes";
 import { Spinner, XStack, YStack, useDebounce } from "tamagui";
 import { Icon, IconType, StyledButton, StyledText } from "./Themed";
 import { BlockTextSummary } from "./BlockSummary";
@@ -151,7 +151,7 @@ export function BlockTexts({
   isFetchingNextPage,
   setTextFocused,
 }: {
-  blocks: CollectionBlock[] | null;
+  blocks: Block[] | null;
   collectionId?: string;
   fetchMoreBlocks: () => void;
   isFetchingNextPage: boolean;

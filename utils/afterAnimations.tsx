@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { InteractionManager } from "react-native";
 import { Spinner, YStack } from "tamagui";
 

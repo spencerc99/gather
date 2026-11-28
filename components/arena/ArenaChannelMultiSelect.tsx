@@ -181,8 +181,9 @@ export function ArenaChannelMultiSelect({
               type="single"
               disableDeactivation
               value={toggleValue}
-              // // @ts-ignore
-              onValueChange={setToggleValue}
+              onValueChange={(value: string) =>
+                setToggleValue(value as ChannelScope)
+              }
             >
               {Object.keys(ChannelScope).map((scope) => (
                 <ToggleGroup.Item
