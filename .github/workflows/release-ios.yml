@@ -1,0 +1,24 @@
+name: Release iOS
+
+# Builds on EAS servers and submits the result to TestFlight.
+# Needs the EXPO_TOKEN repository secret; see internal-docs/cloud-releases.md.
+on:
+  workflow_dispatch:
+
+jobs:
+  build-and-submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - run: npm run check
+      - name: Start EAS build with auto-submit
+        run: eas build --platform ios --profile production --auto-submit --non-interactive --no-wait

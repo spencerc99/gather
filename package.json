@@ -20,7 +20,8 @@
     "build-and-submit-ios": "npm run build-ios && npm run submit-ios",
     "build-android": "EAS_LOCAL_BUILD_ARTIFACTS_DIR=\"./android-builds\" eas build -p android --local --non-interactive",
     "submit-android": "eas submit -p android --non-interactive --path=\"./android-builds/$(ls -1 android-builds | sort | tail -n 1)\"",
-    "build-and-submit-android": "npm run build-android && npm run submit-android"
+    "build-and-submit-android": "npm run build-android && npm run submit-android",
+    "release-ios": "eas build -p ios --profile production --auto-submit"
   },
   "jest": {
     "preset": "jest-expo"
