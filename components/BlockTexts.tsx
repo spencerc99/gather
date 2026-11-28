@@ -291,6 +291,10 @@ export function BlockTexts({
         renderItem={renderBlock}
         data={blocks}
         scrollEventThrottle={150}
+        // The default window (21 screens) keeps ~10 screens of decoded images
+        // mounted on each side, which inflates the app's memory footprint and
+        // makes iOS more likely to terminate Gather while it is backgrounded.
+        windowSize={7}
         ref={scrollRef}
         scrollsToTop={false}
         onEndReachedThreshold={0.3}

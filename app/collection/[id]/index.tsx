@@ -19,9 +19,12 @@ export function CollectionDetailsHeaderLink({ id }: { id: string }) {
 export default function CollectionDetailScreen() {
   const { id } = useLocalSearchParams();
 
-  const { data: collection, isFetching } = useCollection(id.toString());
+  const { data: collection } = useCollection(id.toString());
 
-  if (!collection || isFetching) {
+  // Only block on the first load. Gating on isFetching unmounted the whole
+  // detail view (losing scroll and in-progress edits) on every background
+  // refetch or invalidation of this collection.
+  if (!collection) {
     return <Spinner size="large" color="$orange4" />;
   }
 
