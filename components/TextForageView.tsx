@@ -502,16 +502,23 @@ function TextForageViewContent({
   const [pickerVisible, setPickerVisible] = useState(false);
 
   const handlePickerConfirm = useCallback(
-    async (assets: MediaLibrary.Asset[]) => {
+    async (
+      assets: MediaLibrary.Asset[],
+      filePicks: ImagePicker.ImagePickerAsset[] = [],
+    ) => {
       setPickerVisible(false);
-      if (!assets.length) {
+      if (!assets.length && !filePicks.length) {
         return;
       }
       setIsLoadingAssets(true);
       try {
-        const results = await Promise.allSettled(
-          assets.map(processPickedAsset),
-        );
+        // Library assets (grid + resolvable native picks) go through
+        // processPickedAsset; native picks without a readable library asset
+        // fall back to the exported file, like the camera path.
+        const results = await Promise.allSettled([
+          ...assets.map(processPickedAsset),
+          ...filePicks.map(processMediaAsset),
+        ]);
         const mediaWithMetadata = results
           .filter(
             (r): r is PromiseFulfilledResult<PickedMedia> =>

@@ -1,4 +1,5 @@
 import { Image as ExpoImage } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import * as MediaLibrary from "expo-media-library";
 import {
   memo,
@@ -10,6 +11,7 @@ import {
   useState,
 } from "react";
 import {
+  Alert,
   Dimensions,
   FlatList,
   Linking,
@@ -21,18 +23,60 @@ import {
 import { Spinner, XStack, YStack } from "tamagui";
 import { DatabaseContext } from "../utils/db";
 import { ErrorsContext } from "../utils/errors";
+import {
+  PhotoGridItem,
+  buildDayGridItems,
+  computeGridItemLayouts,
+  formatAlreadyInGatherMessage,
+  partitionNativePicks,
+  resolveNativePicks,
+  toggleDaySelection,
+} from "../utils/photoPicker";
 import { Icon, IconType, StyledButton, StyledText, StyledView } from "./Themed";
 
 const PageSize = 90;
 const NumColumns = 3;
 const CellGap = 2;
+const DayHeaderHeight = 44;
 
 type FilterMode = "all" | "new" | "added";
+type ExistingPickChoice = "skip" | "add" | "cancel";
+
+// Asks what to do with natively-picked photos that are already in Gather.
+// "Skip them" is the preferred (bold) default.
+function askAboutExistingPicks(
+  count: number,
+  total: number,
+): Promise<ExistingPickChoice> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      formatAlreadyInGatherMessage(count, total),
+      undefined,
+      [
+        { text: "Cancel", style: "cancel", onPress: () => resolve("cancel") },
+        { text: "Add anyway", onPress: () => resolve("add") },
+        {
+          text: "Skip them",
+          isPreferred: true,
+          onPress: () => resolve("skip"),
+        },
+      ],
+      { cancelable: true, onDismiss: () => resolve("cancel") },
+    );
+  });
+}
 
 interface CustomPhotoPickerProps {
   visible: boolean;
   onClose: () => void;
-  onConfirm: (assets: MediaLibrary.Asset[]) => void;
+  // `assets` are media-library assets (from the grid, or native picks resolved
+  // via their assetId). `filePicks` are native picks that couldn't be resolved
+  // to a library asset (no assetId / limited or no library permission) and
+  // only carry the file the system picker exported.
+  onConfirm: (
+    assets: MediaLibrary.Asset[],
+    filePicks?: ImagePicker.ImagePickerAsset[],
+  ) => void;
   // Asset ids already staged in the composer this session. Treated the same as
   // assets already saved to Gather: shown as "added" and not selectable.
   alreadyPickedAssetIds?: (string | null | undefined)[];
@@ -205,14 +249,122 @@ export function CustomPhotoPicker({
     }
   }, [assets, filter, isAdded]);
 
-  const handleConfirm = useCallback(() => {
+  const gridItems = useMemo(
+    () => buildDayGridItems(filteredAssets, NumColumns),
+    [filteredAssets],
+  );
+  const rowHeight = cellSize + CellGap;
+  const itemLayouts = useMemo(
+    () => computeGridItemLayouts(gridItems, DayHeaderHeight, rowHeight),
+    [gridItems, rowHeight],
+  );
+
+  const isSelectable = useCallback(
+    (assetId: string) => !isAdded(assetId),
+    [isAdded],
+  );
+  const toggleDay = useCallback(
+    (dayAssetIds: string[]) => {
+      setSelectedIds((prev) =>
+        toggleDaySelection(prev, dayAssetIds, isSelectable),
+      );
+    },
+    [isSelectable],
+  );
+
+  const getSelectedGridAssets = useCallback(() => {
     const byId = new Map(assets.map((a) => [a.id, a]));
-    const picked = selectedIds
+    return selectedIds
       .map((id) => byId.get(id))
       .filter((a): a is MediaLibrary.Asset => !!a);
-    onConfirm(picked);
+  }, [assets, selectedIds]);
+
+  const handleConfirm = useCallback(() => {
+    onConfirm(getSelectedGridAssets());
     resetState();
-  }, [assets, selectedIds, onConfirm, resetState]);
+  }, [getSelectedGridAssets, onConfirm, resetState]);
+
+  // Native system picker (PHPicker): has iOS Photos search built in. Picks are
+  // deduped against what's staged, checked against Gather, then resolved to
+  // media-library assets so they take the same path as grid selections.
+  const [isImporting, setIsImporting] = useState(false);
+  const handleSearchPhotos = useCallback(async () => {
+    if (isImporting) {
+      return;
+    }
+    setIsImporting(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images", "videos"],
+        allowsMultipleSelection: true,
+        orderedSelection: true,
+        selectionLimit: 0,
+        // Keep the original (e.g. HEIC) file instead of transcoding, matching
+        // what the grid path copies from the asset's localUri.
+        preferredAssetRepresentationMode:
+          ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
+        quality: 1,
+        // Only used for the file fallback (capture time / GPS from EXIF).
+        exif: true,
+      });
+      if (result.canceled || !result.assets?.length) {
+        return;
+      }
+
+      const existing = await getExistingAssetIds(
+        result.assets.map((a) => a.assetId),
+      );
+      const { fresh, inGather } = partitionNativePicks(
+        result.assets,
+        existing,
+        [...alreadyPickedAssetIds, ...selectedIds],
+      );
+
+      let toAdd = fresh;
+      if (inGather.length) {
+        const choice = await askAboutExistingPicks(
+          inGather.length,
+          fresh.length + inGather.length,
+        );
+        if (choice === "cancel") {
+          return;
+        }
+        if (choice === "add") {
+          // Preserve the user's pick order across fresh + existing.
+          const keep = new Set([...fresh, ...inGather]);
+          toAdd = result.assets.filter((a) => keep.has(a));
+        }
+      }
+      if (!toAdd.length) {
+        return;
+      }
+
+      const { libraryAssets, filePicks } = await resolveNativePicks(
+        toAdd,
+        // Metadata only here; the composer's own getAssetInfoAsync call does
+        // the (possibly iCloud) download, exactly as for grid selections.
+        (assetId) =>
+          MediaLibrary.getAssetInfoAsync(assetId, {
+            shouldDownloadFromNetwork: false,
+          }),
+      );
+      onConfirm([...getSelectedGridAssets(), ...libraryAssets], filePicks);
+      resetState();
+    } catch (err) {
+      logError(err);
+    } finally {
+      setIsImporting(false);
+    }
+  }, [
+    isImporting,
+    getExistingAssetIds,
+    alreadyPickedAssetIds,
+    selectedIds,
+    getSelectedGridAssets,
+    onConfirm,
+    resetState,
+    logError,
+  ]);
 
   const handleClose = useCallback(() => {
     resetState();
@@ -272,6 +424,38 @@ export function CustomPhotoPicker({
                 </StyledView>
               </Pressable>
             ))}
+            <StyledView flex={1} />
+            {/* Opens the system photo picker, which has Photos search built in
+                (people, places, things, text). */}
+            <Pressable
+              onPress={handleSearchPhotos}
+              disabled={isImporting}
+              accessibilityRole="button"
+              accessibilityLabel="Search Photos"
+            >
+              <XStack
+                paddingHorizontal="$3"
+                paddingVertical="$1.5"
+                borderRadius={16}
+                backgroundColor="$gray4"
+                alignItems="center"
+                gap="$1.5"
+              >
+                {isImporting ? (
+                  <StyledView
+                    width={14}
+                    height={14}
+                    alignItems="center"
+                    justifyContent="center"
+                  >
+                    <Spinner size="small" color="$orange9" scale={0.7} />
+                  </StyledView>
+                ) : (
+                  <Icon name="search" type={IconType.Ionicons} size={14} />
+                )}
+                <StyledText fontSize="$3">Search</StyledText>
+              </XStack>
+            </Pressable>
           </XStack>
 
           {permissionDenied ? (
@@ -293,10 +477,9 @@ export function CustomPhotoPicker({
               </StyledButton>
             </YStack>
           ) : (
-            <FlatList
-              data={filteredAssets}
-              keyExtractor={(item) => item.id}
-              numColumns={NumColumns}
+            <FlatList<PhotoGridItem<MediaLibrary.Asset>>
+              data={gridItems}
+              keyExtractor={(item) => item.key}
               style={{ flex: 1 }}
               onEndReached={handleEndReached}
               onEndReachedThreshold={1.5}
@@ -305,7 +488,9 @@ export function CustomPhotoPicker({
               // into view. Keep it on Android (stable + helps memory) but rely on
               // expo-image's recycling on iOS instead.
               removeClippedSubviews={Platform.OS === "android"}
-              initialNumToRender={24}
+              // Items are rows of NumColumns cells (plus day headers), so these
+              // counts are rows, not individual photos.
+              initialNumToRender={10}
               windowSize={5}
               contentContainerStyle={{
                 paddingBottom: 24,
@@ -330,34 +515,55 @@ export function CustomPhotoPicker({
                   </YStack>
                 ) : null
               }
-              maxToRenderPerBatch={12}
+              maxToRenderPerBatch={6}
               getItemLayout={(_, index) => {
-                // With numColumns > 1, FlatList groups items into rows and calls
-                // getItemLayout with the ROW index (not the item index), so the
-                // offset is simply rowHeight * index. Dividing by NumColumns here
-                // would collapse every NumColumns rows onto one offset, corrupting
-                // the virtualization window and blanking cells as you scroll.
-                const rowHeight = cellSize + CellGap;
-                return {
+                // Each list item is either a day header or a full row of
+                // NumColumns cells, both fixed-height, so offsets are
+                // precomputed (computeGridItemLayouts) from the item sequence.
+                const layout = itemLayouts[index] ?? {
                   length: rowHeight,
-                  offset: rowHeight * index,
-                  index,
+                  offset: 0,
                 };
+                return { ...layout, index };
               }}
               renderItem={({ item }) => {
-                const selectionIndex = selectedIds.indexOf(item.id);
+                if (item.type === "header") {
+                  const selectable = item.assetIds.filter(isSelectable);
+                  const allSelected =
+                    selectable.length > 0 &&
+                    selectable.every((id) => selectedIds.includes(id));
+                  return (
+                    <DayHeader
+                      title={item.title}
+                      assetIds={item.assetIds}
+                      canSelect={selectable.length > 0}
+                      allSelected={allSelected}
+                      onToggleDay={toggleDay}
+                    />
+                  );
+                }
                 return (
-                  <PhotoCell
-                    uri={item.uri}
-                    isVideo={item.mediaType === MediaLibrary.MediaType.video}
-                    duration={item.duration}
-                    added={isAdded(item.id)}
-                    isSelected={selectionIndex !== -1}
-                    selectionIndex={selectionIndex}
-                    cellSize={cellSize}
-                    assetId={item.id}
-                    onPress={toggleSelect}
-                  />
+                  <XStack height={rowHeight}>
+                    {item.assets.map((asset) => {
+                      const selectionIndex = selectedIds.indexOf(asset.id);
+                      return (
+                        <PhotoCell
+                          key={asset.id}
+                          uri={asset.uri}
+                          isVideo={
+                            asset.mediaType === MediaLibrary.MediaType.video
+                          }
+                          duration={asset.duration}
+                          added={isAdded(asset.id)}
+                          isSelected={selectionIndex !== -1}
+                          selectionIndex={selectionIndex}
+                          cellSize={cellSize}
+                          assetId={asset.id}
+                          onPress={toggleSelect}
+                        />
+                      );
+                    })}
+                  </XStack>
                 );
               }}
             />
@@ -380,8 +586,8 @@ export function CustomPhotoPicker({
                 borderRadius={14}
                 fontSize="$5"
                 fontWeight="700"
-                disabled={selectedIds.length === 0}
-                opacity={selectedIds.length === 0 ? 0.5 : 1}
+                disabled={selectedIds.length === 0 || isImporting}
+                opacity={selectedIds.length === 0 || isImporting ? 0.5 : 1}
                 onPress={handleConfirm}
               >
                 {selectedIds.length > 0
@@ -397,6 +603,47 @@ export function CustomPhotoPicker({
     </Modal>
   );
 }
+
+// Per-day section header ("Today", "Yesterday", "Sat, Nov 22", ...) with a
+// "Select" / "Deselect" toggle for the day's not-yet-added photos.
+const DayHeader = memo(function DayHeader({
+  title,
+  assetIds,
+  canSelect,
+  allSelected,
+  onToggleDay,
+}: {
+  title: string;
+  assetIds: string[];
+  canSelect: boolean;
+  allSelected: boolean;
+  onToggleDay: (assetIds: string[]) => void;
+}) {
+  return (
+    <XStack
+      height={DayHeaderHeight}
+      paddingHorizontal="$3"
+      alignItems="center"
+      justifyContent="space-between"
+    >
+      <StyledText fontSize="$5" fontWeight="600">
+        {title}
+      </StyledText>
+      {canSelect && (
+        <Pressable
+          onPress={() => onToggleDay(assetIds)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${allSelected ? "Deselect" : "Select"} ${title}`}
+        >
+          <StyledText fontSize="$3" color="$orange9">
+            {allSelected ? "Deselect" : "Select"}
+          </StyledText>
+        </Pressable>
+      )}
+    </XStack>
+  );
+});
 
 // Memoized so selecting one photo only re-renders the cells whose state
 // actually changed, not the whole visible grid.
