@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { getBoolean } from "../utils/mmkv";
+import { getBoolean, getItem } from "../utils/mmkv";
+import { LastTabKey, getInitialTabPath } from "../utils/lastTab";
 
 export default function App() {
   const router = useRouter();
@@ -8,7 +9,11 @@ export default function App() {
 
   useEffect(() => {
     if (seenIntro === null) return;
-    router.replace(seenIntro ? "/home" : "/intro");
+    // On a cold start (including after iOS reclaims a backgrounded Gather for
+    // memory), reopen the tab the person was on if they left recently.
+    router.replace(
+      seenIntro ? getInitialTabPath(getItem(LastTabKey), Date.now()) : "/intro",
+    );
   }, [seenIntro]);
 
   useFocusEffect(() => {
