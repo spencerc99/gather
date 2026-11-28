@@ -4,6 +4,15 @@ All notable changes to Gather will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Sync New Collections to Are.na**: Optional setting that creates and links a private Are.na channel for every new collection. Offline creations are linked once you're back online.
+
+### Fixed
+
+- **Multi-item saves**: Submitting several photos or notes at once no longer saves only the first one. Partial failures now show an alert instead of silently dropping items.
+- **Resuming the app**: Lower memory use in long feeds so iOS is less likely to close Gather in the background, and Gather reopens the tab you were on.
+
 ## [1.3.6] - 2026-08-04
 
 ### Added

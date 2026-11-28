@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Database } from "bun:sqlite";
 import { test } from "node:test";
-import { createBlockBatch } from "../utils/blockBatch.ts";
+import { BlockBatchError, createBlockBatch } from "../utils/blockBatch.ts";
 
 test("block batches persist every block and connection on separate SQLite connections", async () => {
   const directory = mkdtempSync(join(tmpdir(), "gather-block-batch-"));
@@ -65,7 +65,12 @@ test("a rejected block stops the batch without replaying or starting later block
       if (block === 2) throw failure;
       return block;
     }),
-    (error) => error === failure,
+    (error) =>
+      error instanceof BlockBatchError &&
+      error.failure === failure &&
+      error.total === 3 &&
+      error.results.length === 1 &&
+      error.results[0] === 1,
   );
   assert.deepEqual(attempted, [1, 2]);
   assert.deepEqual(await createBlockBatch([], async () => assert.fail("empty batch wrote a block")), []);

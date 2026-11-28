@@ -378,6 +378,8 @@ export function FeedView({
     <YStack gap="$4" paddingHorizontal="$2" flex={1}>
       <FlatList
         numColumns={2}
+        // Keep fewer offscreen image cells mounted (default is 21 screens).
+        windowSize={5}
         renderItem={({ item }) => renderBlock(item)}
         data={blocks}
         contentContainerStyle={{

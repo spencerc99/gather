@@ -1371,11 +1371,17 @@ export async function createChannel({
     throw new Error(JSON.stringify(rawChannel));
   }
   const maybeChannel = normalizeV3Channel(rawChannel);
-  await updateArenaChannel({
-    channelId: maybeChannel.id.toString(),
-    arenaToken: accessToken,
-    description: GatherArenaAttribution,
-  });
+  // The channel already exists at this point, so a failed description update
+  // must not surface as a failed create (callers may retry and duplicate it).
+  try {
+    await updateArenaChannel({
+      channelId: maybeChannel.id.toString(),
+      arenaToken: accessToken,
+      description: GatherArenaAttribution,
+    });
+  } catch (err) {
+    logError(err);
+  }
 
   return {
     newChannel: maybeChannel,

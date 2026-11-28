@@ -14,6 +14,8 @@ export const CollectionToReviewKey = "collectionToReview";
 export const ContributionsKey = "contributions";
 export const ArenaUpdatedBlocksKey = "arenaUpdatedBlocks";
 export const ArenaUpdatedChannelsKey = "arenaUpdatedChannels";
+// Local collection ids still waiting on an auto-created Are.na channel.
+export const ArenaPendingAutoLinksKey = "arenaPendingAutoLinks";
 
 export function getLastSyncedInfoForChannel(
   channelId: string
@@ -89,4 +91,11 @@ export function getBoolean(key: string): boolean | undefined {
 }
 export function setBoolean(key: string, value: boolean): void {
   storage.set(key, value);
+}
+
+export function getPendingArenaAutoLinks(): string[] {
+  return getItem<string[]>(ArenaPendingAutoLinksKey) ?? [];
+}
+export function setPendingArenaAutoLinks(collectionIds: string[]): void {
+  setItem(ArenaPendingAutoLinksKey, collectionIds);
 }

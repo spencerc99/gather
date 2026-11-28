@@ -46,6 +46,8 @@ export function SearchView() {
         <FlatList
           data={blocks}
           keyExtractor={(item) => item.id}
+          // Keep fewer offscreen image results mounted (default is 21 screens).
+          windowSize={7}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={{

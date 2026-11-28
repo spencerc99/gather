@@ -1,8 +1,13 @@
 import { Label, ScrollView, Switch, XStack, YStack } from "tamagui";
-import { getItem, setItem } from "../utils/mmkv";
+import {
+  AppSettingType,
+  AppSettingTypeToValueType,
+  useAppSetting,
+} from "../utils/appSettings";
+import { UserContext } from "../utils/user";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFixExpoRouter3NavigationTitle } from "../utils/router";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useContext } from "react";
 import { Separator } from "tamagui";
 import { StyledText } from "../components/Themed";
 import { CollectionSelect } from "../components/CollectionSelect";
@@ -16,55 +21,6 @@ interface AppSettingConfig<T extends AppSettingType> {
   description?: string;
   defaultValue: AppSettingTypeToValueType[T];
   renderPicker: (config: AppSettingConfig<T>) => JSX.Element;
-}
-
-const AppSettingPrefix = "appSetting_";
-export enum AppSettingType {
-  ShowCameraInTextingView = "ShowCameraInTextingView",
-  PromptsCollection = "PromptsCollection", // for a collection of text prompts that replace the default ones
-  DefaultCollection = "DefaultCollection", // for the default collection to open
-  LocationEnabled = "LocationEnabled",
-}
-
-interface AppSettingTypeToValueType {
-  [AppSettingType.ShowCameraInTextingView]: boolean;
-  [AppSettingType.PromptsCollection]: string | null;
-  [AppSettingType.DefaultCollection]: string | null;
-}
-
-export function getAppSetting<T extends AppSettingType>(
-  type: T
-): AppSettingTypeToValueType[T] | null {
-  const key = AppSettingPrefix + type;
-  return getItem<AppSettingTypeToValueType[T]>(key);
-}
-function setAppSetting<T extends AppSettingType>(
-  type: T,
-  value: AppSettingTypeToValueType[T]
-) {
-  const key = AppSettingPrefix + type;
-  return setItem(key, value);
-}
-
-export function useAppSetting<T extends AppSettingType>(
-  type: T,
-  initialValue: AppSettingTypeToValueType[T]
-) {
-  const [value, setValue] = useState(initialValue);
-  useEffect(() => {
-    const data = getAppSetting(type);
-    if (data !== null) {
-      setValue(data);
-    }
-  }, [type]);
-  const setAndPersistValue = useCallback(
-    (newValue: AppSettingTypeToValueType[T]) => {
-      setValue(newValue);
-      setAppSetting(type, newValue);
-    },
-    [type]
-  );
-  return [value, setAndPersistValue] as const;
 }
 
 const AppSettings: Record<AppSettingType, AppSettingConfig<any>> = {
@@ -183,6 +139,43 @@ const AppSettings: Record<AppSettingType, AppSettingConfig<any>> = {
             checked={permissionStatus === "granted"}
             size="$1"
             onCheckedChange={handleToggle}
+            native
+          >
+            <Switch.Thumb />
+          </Switch>
+        </XStack>
+      );
+    },
+  },
+  [AppSettingType.AutoSyncNewCollectionsToArena]: {
+    type: AppSettingType.AutoSyncNewCollectionsToArena,
+    label: "Sync new collections to Are.na",
+    description:
+      "When logged in to Are.na, each collection you create also gets a new private Are.na channel and stays in sync with it. Collections created while offline are linked once you're back online.",
+    defaultValue: false,
+    renderPicker: (
+      config: AppSettingConfig<AppSettingType.AutoSyncNewCollectionsToArena>
+    ) => {
+      const { arenaAccessToken } = useContext(UserContext);
+      const [value, setValue] = useAppSetting(
+        AppSettingType.AutoSyncNewCollectionsToArena,
+        config.defaultValue
+      );
+      return (
+        <XStack alignItems="center" gap="$2">
+          {!arenaAccessToken && (
+            <StyledText fontSize="$small" metadata>
+              Log in to Are.na
+            </StyledText>
+          )}
+          <Switch
+            theme="blue"
+            checked={value ?? config.defaultValue}
+            defaultChecked={config.defaultValue}
+            size="$1"
+            onCheckedChange={(value) => {
+              setValue(value);
+            }}
             native
           >
             <Switch.Thumb />

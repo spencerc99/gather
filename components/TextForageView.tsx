@@ -26,6 +26,7 @@ import {
 } from "react-native";
 import { Spinner, XStack, YStack } from "tamagui";
 import { getFsPathForMediaResult } from "../utils/blobs";
+import { BlockBatchError } from "../utils/blockBatch";
 import {
   BlockSelectLimit,
   DatabaseContext,
@@ -60,7 +61,7 @@ import {
   BlockEditInfo,
   SortType,
 } from "../utils/dataTypes";
-import { AppSettingType, getAppSetting } from "../app/settings";
+import { AppSettingType, getAppSetting } from "../utils/appSettings";
 import * as Location from "expo-location";
 import { useLocation, LocationProvider } from "../utils/location";
 import { CollectionSummary } from "./CollectionSummary";
@@ -660,7 +661,24 @@ function TextForageViewContent({
       // Don't clear UI on error - keep the content so user doesn't lose it
       logError(err);
       console.error("Failed to save blocks:", err);
-      // TODO: Show user-friendly error message
+      // Blocks before the failing one are already committed. Media blocks come
+      // first in blocksToInsert, so unstage those to keep a retry from
+      // duplicating them.
+      const savedCount = err instanceof BlockBatchError ? err.results.length : 0;
+      if (savedCount > 0) {
+        const savedMediaItems = new Set(savedMedias.slice(0, savedCount));
+        setMedias((prev) => prev.filter((m) => !savedMediaItems.has(m)));
+      }
+      const reason =
+        err instanceof BlockBatchError ? err.failure : err;
+      const reasonMessage =
+        reason instanceof Error ? reason.message : String(reason);
+      Alert.alert(
+        savedCount > 0 ? "Some items weren't saved" : "Couldn't save",
+        savedCount > 0
+          ? `Saved ${savedCount} of ${blocksToInsert.length} items. The rest are still here so you can try again.\n\n${reasonMessage}`
+          : `Your items are still here so you can try again.\n\n${reasonMessage}`,
+      );
     }
   }
 
