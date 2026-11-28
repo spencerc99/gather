@@ -14,9 +14,7 @@ import {
   FlatList,
   Linking,
   Modal,
-  Platform,
   Pressable,
-  StatusBar,
 } from "react-native";
 import { Spinner, XStack, YStack } from "tamagui";
 import { DatabaseContext } from "../utils/db";
@@ -228,17 +226,10 @@ export function CustomPhotoPicker({
       animationType="slide"
       // pageSheet presents the picker as a card the OS already insets below the
       // notch/Dynamic Island, so there's nothing for the header to clip under.
-      // On Android presentationStyle is ignored, so pad for the status bar.
       presentationStyle="pageSheet"
       onRequestClose={handleClose}
     >
-      <YStack
-        flex={1}
-        backgroundColor="$background"
-        paddingTop={
-          Platform.OS === "android" ? (StatusBar.currentHeight ?? 0) : 0
-        }
-      >
+      <YStack flex={1} backgroundColor="$background">
         <YStack flex={1}>
           {/* No top bar — swipe the sheet down to dismiss. Filters sit up top
               with extra padding so they clear the sheet's grab handle. */}
@@ -302,9 +293,8 @@ export function CustomPhotoPicker({
               onEndReachedThreshold={1.5}
               // removeClippedSubviews drops the views of offscreen cells, and on
               // iOS that intermittently leaves blank cells when they scroll back
-              // into view. Keep it on Android (stable + helps memory) but rely on
-              // expo-image's recycling on iOS instead.
-              removeClippedSubviews={Platform.OS === "android"}
+              // into view. Keep it off and rely on expo-image's recycling instead.
+              removeClippedSubviews={false}
               initialNumToRender={24}
               windowSize={5}
               contentContainerStyle={{

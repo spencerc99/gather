@@ -52,11 +52,7 @@ export default function Feedback() {
           flex: 1,
         }}
       >
-        <YStack
-          paddingHorizontal="10%"
-          gap="$3"
-          paddingTop={Platform.OS === "android" ? "10%" : 0}
-        >
+        <YStack paddingHorizontal="10%" gap="$3">
           <H3>Suggestion Box</H3>
           <StyledText>
             Send me your wishes, desires, harshest critiques, and sweetest

@@ -4,6 +4,10 @@ All notable changes to Gather will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **iOS Only**: Gather is now iOS-only. Android builds, config, and Android-specific code paths have been removed.
+
 ## [1.3.6] - 2026-08-04
 
 ### Added

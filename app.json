@@ -4,6 +4,10 @@
     "slug": "gather",
     "newArchEnabled": false,
     "version": "1.3.8",
+    "platforms": [
+      "ios",
+      "web"
+    ],
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "net.tiny-inter.gather",
@@ -34,13 +38,6 @@
         ]
       }
     },
-    "android": {
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ],
-      "package": "net.tiny_inter.gather",
-      "versionCode": 116
-    },
     "web": {
       "bundler": "metro",
       "output": "static",
@@ -54,8 +51,7 @@
         {
           "photosPermission": "The app accesses your photos to let you upload it to the app.",
           "cameraPermission": "Allow Gather to access your camera",
-          "microphonePermission": "Allow Gather to access your microphone",
-          "recordAudioAndroid": true
+          "microphonePermission": "Allow Gather to access your microphone"
         }
       ],
       [

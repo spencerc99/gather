@@ -1,16 +1,9 @@
 // ABOUTME: Guides Gather onboarding and initial collection imports.
 // ABOUTME: Connects account setup, preferences, and selected Are.na channels.
 import { useRouter } from "expo-router";
-import * as NavigationBar from "expo-navigation-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useContext, useEffect, useState } from "react";
-import {
-  SafeAreaView,
-  Dimensions,
-  Image,
-  Platform,
-  useColorScheme,
-} from "react-native";
+import { SafeAreaView, Dimensions, Image } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import Carousel from "react-native-reanimated-carousel";
 import {
@@ -131,24 +124,12 @@ export default function IntroScreen() {
   );
   const [checked, setChecked] = useStickyValue("subscribeEmail", false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const colorScheme = useColorScheme();
 
   useEffect(() => {
     if (savedEmail) {
       setEmail(savedEmail);
     }
   }, [savedEmail]);
-
-  useEffect(() => {
-    if (Platform.OS === "android") {
-      NavigationBar.setBackgroundColorAsync("#FFDBB2");
-    }
-    return () => {
-      NavigationBar.setBackgroundColorAsync(
-        colorScheme === "light" ? "white" : "black"
-      );
-    };
-  }, []);
 
   async function maybeSubscribeEmail() {
     if (!checked) {

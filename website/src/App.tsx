@@ -181,10 +181,6 @@ function App() {
             <a href="https://apps.apple.com/us/app/gather-handheld-curiosity/id6468843059?platform=iphone">
               iOS
             </a>{" "}
-            &{" "}
-            <a href="https://play.google.com/store/apps/details?id=net.tiny_inter.gather">
-              Android
-            </a>{" "}
             <br />
             <span style={{ fontSize: "18px" }}>
               (or sign up for{" "}

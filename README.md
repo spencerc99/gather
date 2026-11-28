@@ -4,12 +4,12 @@ https://github.com/user-attachments/assets/66c510f4-7d62-43cc-8b61-f7432d42cb9b
 
 a handheld companion for your curiosity, a local-first client for collecting, curating, and cultivating multimedia collections.
 
-Available on the [App Store](https://apps.apple.com/us/app/gather-handheld-curiosity/id6468843059?platform=iphone) and [Google Play Store](https://play.google.com/store/apps/details?id=net.tiny_inter.gather&hl=en_US)
+Available on the [App Store](https://apps.apple.com/us/app/gather-handheld-curiosity/id6468843059?platform=iphone). Gather is iOS-only; Android is no longer supported.
 
 ## Development
 
 - run `npm install` to install dependencies
-- `npx expo start` starts development servers cross-platform
+- `npx expo start` starts the development server (`npm run web` for the web build)
 
 ### Adding Data Sources
 
