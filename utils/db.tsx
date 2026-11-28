@@ -117,6 +117,8 @@ import {
   shouldAutoLinkNewCollection,
 } from "./arenaAutoLink";
 
+const SQLiteBusyTimeoutMs = 5000;
+
 function openDatabase() {
   if (Platform.OS === "web") {
     const webDatabase = {
@@ -131,6 +133,19 @@ function openDatabase() {
   }
 
   const db = SQLite.openDatabaseSync("db.db");
+  // Expo SQLite sets no busy timeout, so a write that meets another
+  // connection's lock fails at once with "database is locked". Every exclusive
+  // transaction opens its own connection, so set the timeout on each of them
+  // too; otherwise a block save that overlaps an Are.na sync write is dropped.
+  db.execSync(`PRAGMA busy_timeout = ${SQLiteBusyTimeoutMs};`);
+  const withExclusiveTransactionAsync = db.withExclusiveTransactionAsync.bind(db);
+  db.withExclusiveTransactionAsync = (task) =>
+    withExclusiveTransactionAsync(async (transaction) => {
+      await transaction.execAsync(
+        `PRAGMA busy_timeout = ${SQLiteBusyTimeoutMs};`,
+      );
+      await task(transaction);
+    });
   return db;
 }
 
