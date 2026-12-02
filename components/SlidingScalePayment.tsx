@@ -273,7 +273,7 @@ export async function handlePayment(
       }
     }
   } else {
-    // For Android, use the existing Stripe link flow
+    // Outside iOS (web), use the Stripe link flow
     const paymentLink = getSlidingPricePaymentLink(value, user);
     recordContribution(moneyValue);
     await WebBrowser.openBrowserAsync(paymentLink);

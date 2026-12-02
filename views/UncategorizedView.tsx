@@ -363,15 +363,10 @@ export function UncategorizedView() {
     return {
       transform: [
         {
-          // TODO: needs extra padding for android
           translateY: collectionsSelectInputFocused
             ? -(
                 keyboard.height.value -
-                (Platform.OS === "android"
-                  ? 40
-                  : Platform.OS === "ios"
-                    ? bottomTabHeight
-                    : 0)
+                (Platform.OS === "ios" ? bottomTabHeight : 0)
               )
             : 0,
         },

@@ -6,16 +6,14 @@ import { getItem, setItem } from "./mmkv";
 import { UserContext } from "./user";
 import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import dayjs from "dayjs";
-import { Alert, Platform } from "react-native";
+import { Alert } from "react-native";
 import { useContributions } from "./hooks/useContributions";
 
 const BlockMilestones = [250, 200, 150, 80, 25];
 const CollectionMilestones = [25, 10, 5];
 const SupportMessage = `If you're enjoying Gather, I'd really appreciate you contributing to support development and giving it a positive review to help share it with others! As an indie app made by one person, your support means the world to me and makes continued maintenance possible.`;
 const AppStoreLink =
-  Platform.OS === "ios"
-    ? "https://apps.apple.com/us/app/gather-handheld-curiosity/id6468843059?platform=iphone"
-    : " https://play.google.com/store/apps/details?id=net.tiny_inter.gather";
+  "https://apps.apple.com/us/app/gather-handheld-curiosity/id6468843059?platform=iphone";
 
 interface MilestoneState {
   lastPromptDate: string | null;
