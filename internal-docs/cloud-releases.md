@@ -4,8 +4,17 @@ iOS builds run on EAS servers and are submitted to TestFlight automatically. A M
 
 ## Start a release
 
-- From GitHub: Actions → **Release iOS** → Run workflow (on `main`). The job runs the typecheck and tests, starts the EAS build, and exits. EAS emails when the build and the TestFlight submission finish.
+- From GitHub: Actions → **Release iOS** → Run workflow (on `main`), with runner `eas`. The job runs the typecheck and tests, starts the EAS build, and exits. EAS emails when the build and the TestFlight submission finish.
 - From a terminal: `npm run release-ios`.
+
+## When the free build quota runs out
+
+The Expo free plan includes 15 iOS cloud builds a month. Local builds (`eas build --local`) don't count toward it. Two fallbacks:
+
+- **GitHub macOS runner:** run **Release iOS** with runner `github-macos`. It runs `eas build --local` on a GitHub-hosted Mac, then `eas submit` with the resulting `.ipa`. macOS runner minutes are free for public repositories; private repositories use the account's Actions minutes at a higher rate.
+- **Your Mac:** `npm run build-and-submit-ios`, as before.
+
+Both use the same `production` profile, signing credentials, environment variables and remote build number as cloud builds.
 
 The build number is stored on EAS (`appVersionSource: remote`) and increases on every production build, so `ios.buildNumber` in `app.json` no longer needs bumping. The marketing version still comes from `expo.version` in `app.json`.
 
@@ -22,5 +31,4 @@ The existing `build-ios` and `submit-ios` scripts still build locally on a Mac.
 ## Notes
 
 - `eas.json` is now tracked. It holds no secrets; credentials live on EAS. If you had a local untracked `eas.json`, move it aside before pulling.
-- The EAS free plan includes a limited number of iOS builds per month in a lower-priority queue.
 - CI (`.github/workflows/ci.yml`) runs `npm run check` and bundles the iOS JavaScript on every pull request.

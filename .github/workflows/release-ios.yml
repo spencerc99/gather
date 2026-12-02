@@ -1,12 +1,21 @@
 name: Release iOS
 
-# Builds on EAS servers and submits the result to TestFlight.
+# Builds the iOS app and submits it to TestFlight.
 # Needs the EXPO_TOKEN repository secret; see internal-docs/cloud-releases.md.
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Where to build: eas (EAS servers, counts toward the monthly build quota) or github-macos (local EAS build on a GitHub macOS runner, no quota)"
+        type: choice
+        options:
+          - eas
+          - github-macos
+        default: eas
 
 jobs:
-  build-and-submit:
+  eas:
+    if: inputs.runner == 'eas'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,3 +31,26 @@ jobs:
       - run: npm run check
       - name: Start EAS build with auto-submit
         run: eas build --platform ios --profile production --auto-submit --non-interactive --no-wait
+
+  github-macos:
+    if: inputs.runner == 'github-macos'
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - run: npm run check
+      - name: Build locally on this runner
+        env:
+          EAS_LOCAL_BUILD_ARTIFACTS_DIR: ${{ github.workspace }}/builds
+        run: eas build --platform ios --profile production --local --non-interactive
+      - name: Submit to TestFlight
+        run: eas submit --platform ios --profile production --non-interactive --path "$(ls -1 builds/*.ipa | sort | tail -n 1)"
