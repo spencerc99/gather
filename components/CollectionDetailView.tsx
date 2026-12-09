@@ -513,6 +513,7 @@ export function CollectionDetailView({
                         selectedCollection={selectedMergeCollectionId}
                         setSelectedCollection={setSelectedMergeCollectionId}
                         excludeCollectionIds={[id.toString()]}
+                        searchArenaChannels={false}
                         collectionPlaceholder="Select..."
                         triggerProps={{
                           backgroundColor: "transparent",

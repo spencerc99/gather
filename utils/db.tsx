@@ -2915,7 +2915,7 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
       lastSyncedBlockCreatedAt: contents[contents.length - 1]?.connected_at,
       lastSyncedBlockId: contents[contents.length - 1]?.id,
     });
-    return { title, size: contents.length };
+    return { title, size: contents.length, collectionId: collectionId! };
   }
 
   async function getExistingAssetIds(

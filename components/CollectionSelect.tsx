@@ -21,6 +21,7 @@ import { Collection } from "../utils/dataTypes";
 import { DatabaseContext, useCollections } from "../utils/db";
 import { UserContext } from "../utils/user";
 import { CollectionSummary } from "./CollectionSummary";
+import { ArenaChannelSearchResults } from "./arena/ArenaChannelSearchResults";
 import {
   AllCollectionsSelectValue,
   collectionIdToSelectValue,
@@ -172,6 +173,7 @@ export function CollectionSelect({
   triggerIcon,
   triggerPrefix,
   excludeCollectionIds = [],
+  searchArenaChannels = true,
 }: {
   selectedCollection: string | null;
   setSelectedCollection: (selectedCollection: string | null) => void;
@@ -183,6 +185,9 @@ export function CollectionSelect({
   triggerIcon?: React.ReactNode;
   triggerPrefix?: string;
   excludeCollectionIds?: string[];
+  // When the user has Are.na connected, also show their matching channels and
+  // import one as a collection when it's picked.
+  searchArenaChannels?: boolean;
 }) {
   const { createCollection, deleteCollection } = useContext(DatabaseContext);
   const [searchValue, setSearchValue] = useState("");
@@ -301,6 +306,19 @@ export function CollectionSelect({
             width="100%"
           >
             {isFetchingNextPage && <Spinner size="small" color="$orange9" />}
+            {searchArenaChannels && (
+              <YStack width="100%">
+                <ArenaChannelSearchResults
+                  searchValue={searchValue}
+                  onImported={(collectionId) => {
+                    setSelectedCollection(collectionId);
+                    onTriggerSelect?.();
+                    setOpen(false);
+                    setSearchValue("");
+                  }}
+                />
+              </YStack>
+            )}
           </YStack>
         }
       />
