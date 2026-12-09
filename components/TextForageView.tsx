@@ -67,6 +67,8 @@ import { useLocation, LocationProvider } from "../utils/location";
 import { CollectionSummary } from "./CollectionSummary";
 import { CollectionSelect } from "./CollectionSelect";
 import { CustomPhotoPicker } from "./CustomPhotoPicker";
+import { useArenaChannelSuggestions } from "../utils/hooks/useArenaChannelSuggestions";
+import { ArenaChannelInfo } from "../utils/arena";
 
 const DefaultPlaceholders = [
   "Who do you love and why?",
@@ -271,6 +273,8 @@ function TextForageViewContent({
     getCollectionItems,
     getExistingAssetIds,
     updateBlock,
+    getCollection,
+    tryImportArenaChannel,
   } = useContext(DatabaseContext);
   const [recording, setRecording] = useState<undefined | Recording>();
   const { currentUser } = useContext(UserContext);
@@ -311,6 +315,19 @@ function TextForageViewContent({
       (c) => !selectedIds.has(c.id) && c.id !== collectionId,
     );
   }, [mentionCollections, selectedCollections, collectionId]);
+
+  // With an Are.na connection, also suggest the user's matching channels.
+  const { channels: mentionArenaChannels } = useArenaChannelSuggestions(
+    mentionQuery || "",
+  );
+  const [importingMentionChannelId, setImportingMentionChannelId] = useState<
+    number | null
+  >(null);
+  const visibleMentionCollections = filteredMentionCollections.slice(0, 5);
+  const visibleMentionArenaChannels = mentionArenaChannels.slice(
+    0,
+    Math.max(2, 5 - visibleMentionCollections.length),
+  );
 
   // Remove @ chip if the "In:" collection changes to one that's already selected
   useEffect(() => {
@@ -434,6 +451,37 @@ function TextForageViewContent({
       setMentionStartIndex(null);
     },
     [mentionStartIndex, mentionQuery, textValue, setTextValueProgrammatic],
+  );
+
+  // Picking an Are.na channel imports it as a collection, then @-mentions it.
+  const handleSelectMentionArenaChannel = useCallback(
+    async (channel: ArenaChannelInfo) => {
+      if (importingMentionChannelId !== null) {
+        return;
+      }
+      setImportingMentionChannelId(channel.id);
+      try {
+        const { collectionId: importedId } = await tryImportArenaChannel(
+          channel.id.toString(),
+        );
+        const imported = await getCollection(importedId);
+        handleSelectMentionCollection(imported);
+      } catch (err) {
+        logError(err);
+        Alert.alert(
+          `Couldn't import "${channel.title}" from Are.na. Try again later.`,
+        );
+      } finally {
+        setImportingMentionChannelId(null);
+      }
+    },
+    [
+      importingMentionChannelId,
+      tryImportArenaChannel,
+      getCollection,
+      handleSelectMentionCollection,
+      logError,
+    ],
   );
 
   // Handle removing a selected collection
@@ -663,13 +711,13 @@ function TextForageViewContent({
       // Blocks before the failing one are already committed. Media blocks come
       // first in blocksToInsert, so unstage those to keep a retry from
       // duplicating them.
-      const savedCount = err instanceof BlockBatchError ? err.results.length : 0;
+      const savedCount =
+        err instanceof BlockBatchError ? err.results.length : 0;
       if (savedCount > 0) {
         const savedMediaItems = new Set(savedMedias.slice(0, savedCount));
         setMedias((prev) => prev.filter((m) => !savedMediaItems.has(m)));
       }
-      const reason =
-        err instanceof BlockBatchError ? err.failure : err;
+      const reason = err instanceof BlockBatchError ? err.failure : err;
       const reasonMessage =
         reason instanceof Error ? reason.message : String(reason);
       Alert.alert(
@@ -963,7 +1011,8 @@ function TextForageViewContent({
                 <XStack padding="$2" justifyContent="center">
                   <Spinner size="small" color="$orange9" />
                 </XStack>
-              ) : filteredMentionCollections.length === 0 ? (
+              ) : visibleMentionCollections.length === 0 &&
+                visibleMentionArenaChannels.length === 0 ? (
                 <XStack padding="$2" justifyContent="center">
                   <StyledText metadata>
                     {mentionQuery
@@ -973,9 +1022,47 @@ function TextForageViewContent({
                 </XStack>
               ) : (
                 <FlatList
-                  data={filteredMentionCollections.slice(0, 5)}
+                  data={visibleMentionCollections}
                   keyExtractor={(item) => item.id}
                   keyboardShouldPersistTaps="always"
+                  ListFooterComponent={
+                    <>
+                      {visibleMentionArenaChannels.map((channel) => (
+                        <TouchableOpacity
+                          key={`arena-${channel.id}`}
+                          activeOpacity={0.7}
+                          disabled={importingMentionChannelId !== null}
+                          onPress={() =>
+                            handleSelectMentionArenaChannel(channel)
+                          }
+                        >
+                          <XStack
+                            padding="$2"
+                            paddingVertical="$1.5"
+                            backgroundColor="$background"
+                            borderBottomWidth={1}
+                            borderColor="$gray4"
+                            gap="$2"
+                            alignItems="center"
+                            opacity={
+                              importingMentionChannelId === channel.id ? 0.5 : 1
+                            }
+                          >
+                            <StyledText numberOfLines={1} flex={1}>
+                              {channel.title}
+                            </StyledText>
+                            {importingMentionChannelId === channel.id ? (
+                              <Spinner size="small" color="$orange9" />
+                            ) : (
+                              <StyledText metadata>
+                                Are.na · {channel.length} items
+                              </StyledText>
+                            )}
+                          </XStack>
+                        </TouchableOpacity>
+                      ))}
+                    </>
+                  }
                   renderItem={({ item: collection }) => (
                     <TouchableOpacity
                       activeOpacity={0.7}
@@ -992,7 +1079,7 @@ function TextForageViewContent({
                           {collection.title}
                         </StyledText>
                         <StyledText metadata>
-                          {collection.itemCount} items
+                          {collection.numBlocks} items
                         </StyledText>
                       </XStack>
                     </TouchableOpacity>

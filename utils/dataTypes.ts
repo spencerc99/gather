@@ -147,6 +147,7 @@ export interface LastSyncedInfo {
 export interface ArenaImportInfo {
   title: string;
   size: number;
+  collectionId: string;
 }
 
 export enum SortType {

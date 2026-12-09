@@ -12,6 +12,7 @@ import { Collection } from "../utils/dataTypes";
 import { DatabaseContext, useCollections } from "../utils/db";
 import { UserContext } from "../utils/user";
 import { CollectionSummary, CollectionThumbnail } from "./CollectionSummary";
+import { ArenaChannelSearchResults } from "./arena/ArenaChannelSearchResults";
 import {
   Icon,
   LinkButton,
@@ -149,6 +150,13 @@ export function SelectCollectionsList({
     [selectedCollections, setSelectedCollections]
   );
 
+  // Picking an Are.na channel imports it as a collection and selects it.
+  function onImportedArenaChannel(collectionId: string) {
+    if (!selectedCollections.includes(collectionId)) {
+      setSelectedCollections([...selectedCollections, collectionId]);
+    }
+  }
+
   async function onClickCreateCollection() {
     if (!currentUser) {
       return;
@@ -201,13 +209,25 @@ export function SelectCollectionsList({
           debouncedFetchMoreCollections();
         }}
         ListFooterComponent={
-          <XStack
-            justifyContent="center"
-            alignSelf="center"
-            alignItems="center"
+          <Stack
+            flexDirection={horizontal ? "row" : "column"}
+            gap={horizontal ? 8 : 4}
+            alignItems={horizontal ? "center" : undefined}
           >
-            {isFetchingNextPage && <Spinner size="small" color="$orange9" />}
-          </XStack>
+            <XStack
+              justifyContent="center"
+              alignSelf="center"
+              alignItems="center"
+            >
+              {isFetchingNextPage && <Spinner size="small" color="$orange9" />}
+            </XStack>
+            {/* Only searches Are.na when the user has connected an account. */}
+            <ArenaChannelSearchResults
+              searchValue={searchValue}
+              horizontal={horizontal}
+              onImported={onImportedArenaChannel}
+            />
+          </Stack>
         }
       />
     );
