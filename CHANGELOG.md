@@ -7,9 +7,12 @@ All notable changes to Gather will be documented in this file.
 ### Added
 
 - **Sync New Collections to Are.na**: Optional setting that creates and links a private Are.na channel for every new collection. Offline creations are linked once you're back online.
+- **Search Everything**: Search now finds collections as well as items, and matches links, places, and collection names. Type several words in any order, filter by type, see why each result matched, and reuse recent searches.
 
 ### Fixed
 
+- **Search Button**: The home screen has its search button back. The sort control had been covering it.
+- **Collection Search**: Searching collections for a name with an apostrophe works again.
 - **Multi-item saves**: Submitting several photos or notes at once no longer saves only the first one. Partial failures now show an alert instead of silently dropping items.
 - **Resuming the app**: Lower memory use in long feeds so iOS is less likely to close Gather in the background, and Gather reopens the tab you were on.
 

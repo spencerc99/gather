@@ -9,11 +9,6 @@ import {
 import { convertDbTimestampToDate } from "./date";
 import { BlockType } from "./mimeTypes";
 
-// escapes % and _ characters in the search string
-export function getEscapedSearchString(searchString: string): string {
-  return `'%${searchString.replace(/%/g, "\\%").replace(/_/g, "\\_")}%'`;
-}
-
 export function mapDbBlockToBlock(block: any): Block {
   const blockMappedToCamelCase = mapSnakeCaseToCamelCaseProperties(block);
 

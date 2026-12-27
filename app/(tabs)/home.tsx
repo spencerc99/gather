@@ -5,7 +5,7 @@ import { ChatDetailView } from "../../views/ChatDetailView";
 import { AppSettingType, getAppSetting } from "../../utils/appSettings";
 
 export default function HomeScreen() {
-  const { collectionId } = useLocalSearchParams();
+  const { collectionId, openedAt } = useLocalSearchParams();
   const defaultCollectionId = getAppSetting(AppSettingType.DefaultCollection);
 
   return (
@@ -13,6 +13,7 @@ export default function HomeScreen() {
       initialCollectionId={
         collectionId ? collectionId.toString() : defaultCollectionId
       }
+      openedAt={openedAt?.toString()}
     />
   );
 }
