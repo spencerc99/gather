@@ -1,10 +1,15 @@
 // ABOUTME: Exercises Gather's SQLite access patterns against the native Expo module.
 // ABOUTME: Verifies reads, writes, conflicts, batches, and transaction rollback on a device.
+import * as FileSystem from "expo-file-system";
 import * as SQLite from "expo-sqlite";
 import { createArenaPullStore } from "./arenaPullDatabase";
 import { BlockType } from "./mimeTypes";
 import { RemoteSourceType } from "./dataTypes";
 import { createBlockBatch } from "./blockBatch";
+import {
+  copyDatabaseToFile,
+  replaceDatabaseContents,
+} from "./icloudBackupRuntime";
 
 function ensureTestResult(
   condition: unknown,
@@ -44,6 +49,7 @@ export async function runNativeDatabaseTests(): Promise<string[]> {
         local_asset_id TEXT,
         capture_time INTEGER,
         location_data TEXT,
+        updated_timestamp TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         deletion_timestamp TEXT,
         arena_id TEXT AS (json_extract(remote_source_info, '$.arenaId'))
       );`);
@@ -313,6 +319,26 @@ export async function runNativeDatabaseTests(): Promise<string[]> {
       "Block batch did not preserve every block, connection, and input order",
     );
     passedTests.push("block batch transactions");
+
+    const copyName = `backup-copy-${Date.now()}.db`;
+    const copyUri = `${FileSystem.documentDirectory}SQLite/${copyName}`;
+    await copyDatabaseToFile(database, copyUri);
+    const copy = SQLite.openDatabaseSync(copyName, { useNewConnection: true });
+    try {
+      await database.execAsync("DELETE FROM connections; DELETE FROM blocks;");
+      await replaceDatabaseContents(copy, database);
+    } finally {
+      await copy.closeAsync();
+      await SQLite.deleteDatabaseAsync(copyName);
+    }
+    const restoredRow = await database.getFirstAsync<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM blocks WHERE arena_id = 'block-3';`,
+    );
+    ensureTestResult(
+      restoredRow?.count === 1,
+      "Database backup did not restore deleted rows",
+    );
+    passedTests.push("database backup and restore");
 
     return passedTests;
   } finally {

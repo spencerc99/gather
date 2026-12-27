@@ -42,6 +42,7 @@ import { ErrorsProvider } from "../utils/errors";
 import { useMilestoneCheck } from "../utils/celebrations";
 import { AppActivityProvider } from "../utils/appActivity";
 import { TimeProvider } from "../hooks/useTime";
+import { useICloudAutoBackup } from "../utils/hooks/useICloudAutoBackup";
 import {
   registerArenaBackgroundPullAsync,
   unregisterArenaBackgroundPullAsync,
@@ -169,6 +170,7 @@ function RootLayoutNav() {
     }
   }, [shareIntent]);
   useMilestoneCheck();
+  useICloudAutoBackup();
 
   return (
     <Stack>
@@ -256,6 +258,13 @@ function RootLayoutNav() {
         options={{
           presentation: "card",
           title: "Export Data",
+        }}
+      />
+      <Stack.Screen
+        name="backup"
+        options={{
+          presentation: "card",
+          title: "iCloud Backup",
         }}
       />
       <Stack.Screen

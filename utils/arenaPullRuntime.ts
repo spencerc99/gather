@@ -20,7 +20,7 @@ import {
   updateLastSyncedRemoteInfo,
 } from "./mmkv";
 
-const ArenaPullLeaseKey = "arenaPullLease";
+export const ArenaPullLeaseKey = "arenaPullLease";
 export const ArenaBackgroundChangesKey = "arenaBackgroundChanges";
 export const ArenaBackgroundStatusKey = "arenaBackgroundStatus";
 

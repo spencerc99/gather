@@ -23,9 +23,13 @@
     "ios": {
       "supportsTablet": true,
       "buildNumber": "10",
+      "usesIcloudStorage": true,
       "bundleIdentifier": "net.tiny-inter.gather",
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "SKIncludeConsumableInAppPurchaseHistory": true
       },
       "splash": {
         "image": "./assets/images/splash.png",
@@ -112,7 +116,13 @@
       "expo-secure-store",
       "expo-sqlite",
       "expo-web-browser",
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-document-picker",
+        {
+          "iCloudContainerEnvironment": "Production"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

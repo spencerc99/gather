@@ -3,8 +3,8 @@ import * as Location from "expo-location";
 import { LocationMetadata } from "./dataTypes";
 import { storage } from "./mmkv";
 
-const LOCATION_PERMISSION_KEY = "locationPermissionStatus";
-const CACHED_LOCATION_KEY = "cachedLocation";
+export const LOCATION_PERMISSION_KEY = "locationPermissionStatus";
+export const CACHED_LOCATION_KEY = "cachedLocation";
 const LOCATION_CACHE_DURATION = 2 * 60 * 1000; // 2 minutes
 
 interface LocationContextType {

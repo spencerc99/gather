@@ -26,6 +26,7 @@ import {
   ExternalLinkText,
   Icon,
   IconType,
+  LinkButton,
   StyledButton,
   StyledInput,
   StyledParagraph,
@@ -297,6 +298,9 @@ export default function IntroScreen() {
                 await setupUser({ email });
               }}
             />
+            <LinkButton href="/backup" chromeless>
+              Restore from iCloud
+            </LinkButton>
           </>
         );
       case 1:
