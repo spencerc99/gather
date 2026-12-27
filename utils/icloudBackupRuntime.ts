@@ -33,10 +33,8 @@ import {
 import {
   BackupOffer,
   BackupSubscription,
-  ContributionAmount,
   checkSubscription,
   getBackupOffer,
-  getContributedTotal,
 } from "./backupSubscription";
 import { subscriptionStore } from "./backupSubscriptionStore";
 import { LastTabKey } from "./lastTab";
@@ -150,12 +148,12 @@ export async function refreshSubscription(): Promise<boolean> {
   return activity.subscription !== null;
 }
 
-export async function getOffer(): Promise<BackupOffer> {
-  const contributed = getContributedTotal(
-    getItem<ContributionAmount[]>(ContributionsKey) ?? [],
-    await subscriptionStore.getContributions(),
+export function getOffer(): Promise<BackupOffer> {
+  const contributions = getItem<{ date: string }[]>(ContributionsKey) ?? [];
+  return getBackupOffer(
+    subscriptionStore,
+    contributions.map(({ date }) => new Date(date)),
   );
-  return getBackupOffer(subscriptionStore, contributed);
 }
 
 /** Buys the subscription and turns on daily backup. Resolves to false if cancelled. */

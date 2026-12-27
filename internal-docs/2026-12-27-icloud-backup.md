@@ -22,10 +22,9 @@ The Are.na token stays in the Keychain and is not backed up.
 
 - Making backups needs a yearly auto-renewing subscription. Restoring and deleting do not, so a lapsed subscriber keeps access to their data.
 - Status comes from StoreKit 2 on the device. Offline, the last known subscription counts until 7 days after its expiry.
-- The price shown always comes from the App Store.
-- Past contributions are credited toward the first year, rounded up to the next credit product. $36 or more makes the first year free; the rest is not carried over. Every product renews at $36.
-- The credit is each product's introductory offer, because App Store prices are fixed and other discounts need a server or codes. Apple allows one introductory offer per person in a group, so the credit cannot be used twice, and switching products in App Store settings gains nothing.
-- The contributed total merges the device's own record with App Store history. On iOS 17 and earlier the App Store does not report finished contributions, so after a reinstall they are unknown until a backup with them is restored.
+- The price shown always comes from the App Store. Anyone who contributed any amount before `ContributorPriceCutoff` (in `utils/backupSubscription.ts`) is offered the contributor product at half off, every year. Later contributions do not earn it.
+- A contribution counts if this device recorded it or the App Store reports it. On iOS 17 and earlier the App Store does not report finished contributions, so after a reinstall they are unknown until a backup with them is restored.
+- The two products are in separate groups because App Store settings let subscribers switch to any product in their group, which would give everyone the contributor price.
 - Development builds have a "Skip in development" button.
 
 ## Known limits
@@ -42,19 +41,12 @@ The Are.na token stays in the Keychain and is not backed up.
 
 ## Release setup
 
-In App Store Connect, create one subscription group with these 1-year auto-renewable subscriptions, all $36 and all at the same level. Each introductory offer lasts 1 year, covers every country, and has no end date. Submit them with the app version.
+Set `ContributorPriceCutoff` to the release day.
 
-| Product ID | Introductory offer |
-| --- | --- |
-| `CLOUD_BACKUP_ANNUAL` | None |
-| `CLOUD_BACKUP_ANNUAL_CREDIT_3` | $33, pay up front |
-| `CLOUD_BACKUP_ANNUAL_CREDIT_6` | $30, pay up front |
-| `CLOUD_BACKUP_ANNUAL_CREDIT_9` | $27, pay up front |
-| `CLOUD_BACKUP_ANNUAL_CREDIT_13` | $23, pay up front |
-| `CLOUD_BACKUP_ANNUAL_CREDIT_18` | $18, pay up front |
-| `CLOUD_BACKUP_ANNUAL_CREDIT_24` | $12, pay up front |
-| `CLOUD_BACKUP_ANNUAL_CREDIT_33` | $3, pay up front |
-| `CLOUD_BACKUP_ANNUAL_CREDIT_36` | Free |
+In App Store Connect, create two subscription groups with one 1-year auto-renewable subscription each, and submit them with the app version:
+
+- `CLOUD_BACKUP_ANNUAL`: $36
+- `CLOUD_BACKUP_ANNUAL_DISCOUNT`: $18, for people who contributed before the cutoff
 
 The app ID needs the iCloud capability and container. Run one interactive `eas build -p ios` while signed in to Apple so EAS can add them and refresh the provisioning profile. Existing non-interactive builds fail signing until then.
 

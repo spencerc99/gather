@@ -1,10 +1,10 @@
 // ABOUTME: Offers the yearly iCloud backup subscription at the App Store's local price.
-// ABOUTME: Credits past contributions toward the first year and lets past subscribers recover a purchase.
+// ABOUTME: Shows contributors their lower price and lets past subscribers recover a purchase.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alert } from "react-native";
 import { Spinner, YStack } from "tamagui";
-import { BackupOffer } from "../utils/backupSubscription";
+import { BackupContributorProductId } from "../utils/backupSubscription";
 import { logError } from "../utils/errors";
 import {
   getErrorMessage,
@@ -18,16 +18,6 @@ import { ExternalLinkText, StyledButton, StyledText } from "./Themed";
 const TermsUrl =
   "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 const PrivacyUrl = "https://gather.directory/privacy";
-
-function getPriceText({ yearlyPrice, firstYear }: BackupOffer): string {
-  if (!firstYear) {
-    return `${yearlyPrice} / year`;
-  }
-  const firstYearText = firstYear.isFree
-    ? "First year free"
-    : `${firstYear.price} for the first year`;
-  return `${firstYearText}, then ${yearlyPrice} / year`;
-}
 
 export function BackupPaywall() {
   const [isPurchasing, setIsPurchasing] = useState(false);
@@ -64,7 +54,7 @@ export function BackupPaywall() {
     run("Couldn't check your purchases", async () => {
       if (!(await restoreSubscription())) {
         Alert.alert("No active backup subscription found");
-        // Syncing can turn up past contributions, which change the price.
+        // Syncing can turn up a past contribution, which lowers the price.
         await refetch();
       }
     });
@@ -84,13 +74,13 @@ export function BackupPaywall() {
       </StyledText>
       {offer && (
         <StyledText fontSize="$6" bold>
-          {getPriceText(offer)}
+          {offer.localizedPrice} / year
         </StyledText>
       )}
-      {offer?.firstYear && (
+      {offer?.productId === BackupContributorProductId && (
         <StyledText metadata>
-          Your past contributions are credited toward your first year. Thank you
-          for your support!
+          This is half off, every year, because you supported Gather early on.
+          Thank you!
         </StyledText>
       )}
       {error && (

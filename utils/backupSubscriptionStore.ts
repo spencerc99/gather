@@ -20,7 +20,7 @@ function toSubscription(transaction: TransactionSk2): BackupSubscription {
   };
 }
 
-const ContributionProductPattern = /^SUPPORT(\d+)$/;
+const ContributionProductPattern = /^SUPPORT\d+$/;
 
 /** The native module only answers for products it has loaded. */
 async function loadProducts(productIds: string[]) {
@@ -35,37 +35,25 @@ async function loadProducts(productIds: string[]) {
 
 export const subscriptionStore: SubscriptionStore = {
   async getOffers(productIds) {
-    const products = await loadProducts(productIds);
-    // Apple allows one introductory price per person across the whole group.
-    const canUseIntroPrice = await requireStoreKit().isEligibleForIntroOffer(
-      products[0].subscription.subscriptionGroupID,
-    );
-    return products.map(({ id, displayPrice, subscription }) => {
-      const intro = canUseIntroPrice ? subscription.introductoryOffer : null;
-      return {
-        productId: String(id),
-        yearlyPrice: displayPrice,
-        firstYear: intro
-          ? {
-              price: intro.displayPrice,
-              isFree: intro.paymentMode === "freeTrial",
-            }
-          : null,
-      };
-    });
+    return (await loadProducts(productIds)).map((product) => ({
+      productId: String(product.id),
+      localizedPrice: product.displayPrice,
+    }));
   },
 
-  async getContributions() {
-    // Includes contributions only on iOS 18 and later, where Info.plist's
-    // SKIncludeConsumableInAppPurchaseHistory applies.
+  async getContributionDates() {
+    // Finished contributions are included only on iOS 18 and later, where
+    // Info.plist's SKIncludeConsumableInAppPurchaseHistory applies.
     const transactions = await requireStoreKit().getAvailableItems(
       false,
       false,
     );
-    return transactions.flatMap(({ productID, revocationDate }) => {
-      const match = ContributionProductPattern.exec(productID);
-      return match && !revocationDate ? [{ price: Number(match[1]) }] : [];
-    });
+    return transactions
+      .filter(
+        ({ productID, revocationDate }) =>
+          ContributionProductPattern.test(productID) && !revocationDate,
+      )
+      .map(({ purchaseDate }) => new Date(purchaseDate));
   },
 
   async getActiveSubscriptions(productIds) {
