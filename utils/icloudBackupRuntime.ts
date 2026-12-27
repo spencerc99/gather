@@ -30,12 +30,26 @@ import {
   listBackups,
   restoreBackup,
 } from "./icloudBackup";
+import {
+  BackupOffer,
+  BackupSubscription,
+  checkSubscription,
+  getBackupOffer,
+} from "./backupSubscription";
+import { subscriptionStore } from "./backupSubscriptionStore";
 import { LastTabKey } from "./lastTab";
 import { CACHED_LOCATION_KEY, LOCATION_PERMISSION_KEY } from "./location";
-import { LatestExportKey, getItem, setItem, storage } from "./mmkv";
+import {
+  ContributionsKey,
+  LatestExportKey,
+  getItem,
+  setItem,
+  storage,
+} from "./mmkv";
 
 const BackupStatusKey = "icloudBackupStatus";
 const BackupDeviceIdKey = "icloudBackupDeviceId";
+const BackupSubscriptionKey = "icloudBackupSubscription";
 const DatabaseName = "db.db";
 const DatabaseBusyTimeoutMs = 5000;
 
@@ -45,6 +59,7 @@ const BooleanStateKeys = ["seenIntro", "hasMigratedAmpersandEscape"];
 const DeviceOnlyStateKeys = new Set([
   BackupStatusKey,
   BackupDeviceIdKey,
+  BackupSubscriptionKey,
   ArenaPullLeaseKey,
   ArenaBackgroundChangesKey,
   ArenaBackgroundStatusKey,
@@ -64,6 +79,7 @@ export interface BackupStatus {
 
 export interface BackupActivity {
   status: BackupStatus;
+  subscription: BackupSubscription | null;
   progress: BackupProgress | null;
 }
 
@@ -76,6 +92,7 @@ const InitialStatus: BackupStatus = {
 
 let activity: BackupActivity = {
   status: { ...InitialStatus, ...getItem<BackupStatus>(BackupStatusKey) },
+  subscription: getItem<BackupSubscription>(BackupSubscriptionKey),
   progress: null,
 };
 const listeners = new Set<() => void>();
@@ -104,6 +121,55 @@ export function useBackupActivity(): BackupActivity {
 
 export function setAutoBackupEnabled(enabled: boolean): void {
   updateStatus({ enabled, lastAttemptAt: null, lastError: null });
+}
+
+function setSubscription(subscription: BackupSubscription | null): void {
+  setItem(BackupSubscriptionKey, subscription);
+  publish({ subscription });
+}
+
+const DevelopmentProductId = "development";
+
+/** Lets development builds back up without App Store products. */
+export function skipSubscriptionInDevelopment(): void {
+  if (__DEV__) {
+    setSubscription({ productId: DevelopmentProductId, expiresAt: null });
+  }
+}
+
+export async function refreshSubscription(): Promise<boolean> {
+  const lastKnown = activity.subscription;
+  if (__DEV__ && lastKnown?.productId === DevelopmentProductId) {
+    return true;
+  }
+  setSubscription(
+    await checkSubscription(subscriptionStore, lastKnown, new Date()),
+  );
+  return activity.subscription !== null;
+}
+
+export function getOffer(): Promise<BackupOffer> {
+  return getBackupOffer(subscriptionStore, hasContributed());
+}
+
+export function hasContributed(): boolean {
+  return (getItem<unknown[]>(ContributionsKey) ?? []).length > 0;
+}
+
+/** Buys the subscription and turns on daily backup. Resolves to false if cancelled. */
+export async function subscribe(offer: BackupOffer): Promise<boolean> {
+  const subscription = await subscriptionStore.purchase(offer.productId);
+  if (!subscription) {
+    return false;
+  }
+  setSubscription(subscription);
+  setAutoBackupEnabled(true);
+  return true;
+}
+
+export async function restoreSubscription(): Promise<boolean> {
+  await subscriptionStore.sync();
+  return refreshSubscription();
 }
 
 export async function isICloudAvailable(): Promise<boolean> {
@@ -248,20 +314,16 @@ function createDevice(): BackupDevice {
     },
 
     async validateDatabase(workFile) {
-      await withDatabase(
-        workFile,
-        uriToPath(workFolder),
-        async (database) => {
-          const check = await database.getFirstAsync<{ quick_check: string }>(
-            "PRAGMA quick_check;",
-          );
-          if (check?.quick_check !== "ok") {
-            throw new Error("This backup's database is damaged");
-          }
-          // Throws if any of Gather's tables are missing.
-          await getDatabaseFingerprint(database);
-        },
-      );
+      await withDatabase(workFile, uriToPath(workFolder), async (database) => {
+        const check = await database.getFirstAsync<{ quick_check: string }>(
+          "PRAGMA quick_check;",
+        );
+        if (check?.quick_check !== "ok") {
+          throw new Error("This backup's database is damaged");
+        }
+        // Throws if any of Gather's tables are missing.
+        await getDatabaseFingerprint(database);
+      });
     },
 
     async restoreDatabase(workFile) {
@@ -360,6 +422,11 @@ async function runOperation<T>(
 const onProgress = (progress: BackupProgress) => publish({ progress });
 
 export async function backUpNow(): Promise<void> {
+  // Only making backups needs a subscription. Restoring and deleting stay open
+  // so a lapsed subscription never locks people out of their own data.
+  if (!(await refreshSubscription())) {
+    throw new Error("Your iCloud backup subscription isn't active");
+  }
   await runExclusively(async (services) => {
     updateStatus({ lastAttemptAt: new Date().toISOString() });
     try {
@@ -374,6 +441,11 @@ export async function backUpNow(): Promise<void> {
 
 export async function backUpIfDue(): Promise<void> {
   if (operationsInFlight > 0 || !isAutoBackupDue(activity.status, new Date())) {
+    return;
+  }
+  if (!(await refreshSubscription())) {
+    // Waits for the retry interval before asking the App Store again.
+    updateStatus({ lastAttemptAt: new Date().toISOString() });
     return;
   }
   await backUpNow();

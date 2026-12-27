@@ -18,6 +18,13 @@ The Are.na token stays in the Keychain and is not backed up.
 - Each device keeps its 7 newest backups. Media is deleted only when no readable backup needs it, and never while any backup is unreadable.
 - Restore replaces the library. Everything is downloaded and checked first, the current library is backed up, and then the app restarts.
 
+## Subscription
+
+- Making backups needs a yearly auto-renewing subscription. Restoring and deleting do not, so a lapsed subscriber keeps access to their data.
+- Status comes from StoreKit 2 on the device. Offline, the last known subscription counts until 7 days after its expiry.
+- The price shown always comes from the App Store. People with a recorded contribution are offered the contributor product. That check is local, and anyone can switch between products in the same group from their App Store settings.
+- Development builds have a "Skip in development" button.
+
 ## Known limits
 
 - Blocks pushed to Are.na after a backup was taken look unsynced once that backup is restored, so they can be pushed again as duplicates.
@@ -27,9 +34,15 @@ The Are.na token stays in the Keychain and is not backed up.
 
 - `utils/icloudBackup.ts`: the rules, with tests in `utils/icloudBackup.test.ts`.
 - `utils/icloudBackupRuntime.ts`: SQLite, MMKV, and file access.
+- `utils/backupSubscription.ts` and `utils/backupSubscriptionStore.ts`: subscription rules, and StoreKit access.
 - `modules/gather-icloud`: the local native module. `react-native-cloud-storage` was not used because 2.x cannot see backups that a new phone has not downloaded yet, and 3.x needs the New Architecture, which Gather has off.
 
 ## Release setup
+
+In App Store Connect, create one subscription group with two 1-year auto-renewable subscriptions, and submit them with the app version:
+
+- `CLOUD_BACKUP_ANNUAL`: $36
+- `CLOUD_BACKUP_ANNUAL_DISCOUNT`: $30, for contributors
 
 The app ID needs the iCloud capability and container. Run one interactive `eas build -p ios` while signed in to Apple so EAS can add them and refresh the provisioning profile. Existing non-interactive builds fail signing until then.
 

@@ -47,7 +47,11 @@ export type LocalFolder = "work" | "media";
 
 export interface BackupCloud {
   list(directory: string): Promise<CloudFile[]>;
-  upload(folder: LocalFolder, localPath: string, cloudPath: string): Promise<void>;
+  upload(
+    folder: LocalFolder,
+    localPath: string,
+    cloudPath: string,
+  ): Promise<void>;
   download(
     cloudPath: string,
     folder: LocalFolder,
@@ -117,9 +121,7 @@ function hasSameFile(existing: BackupFile | undefined, wanted: BackupFile) {
   if (!existing) {
     return false;
   }
-  return (
-    existing.size === wanted.size || existing.size < 0 || wanted.size < 0
-  );
+  return existing.size === wanted.size || existing.size < 0 || wanted.size < 0;
 }
 
 async function forEachConcurrently<T>(

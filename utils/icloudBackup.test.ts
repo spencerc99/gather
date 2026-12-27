@@ -112,7 +112,11 @@ class MemoryICloud {
 
 function setUp(id = "device-a", icloud = new MemoryICloud()) {
   const device = new MemoryDevice(id);
-  return { icloud, device, services: { cloud: icloud.connect(device), device } };
+  return {
+    icloud,
+    device,
+    services: { cloud: icloud.connect(device), device },
+  };
 }
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, n));
@@ -203,7 +207,9 @@ describe("iCloud backup", () => {
 
     await deleteBackups(services, [first.id]);
 
-    expect(icloud.files.has(`GatherBackup/snapshots/${first.id}/manifest.json`)).toBe(false);
+    expect(
+      icloud.files.has(`GatherBackup/snapshots/${first.id}/manifest.json`),
+    ).toBe(false);
     expect(icloud.mediaPaths()).toHaveLength(2);
   });
 

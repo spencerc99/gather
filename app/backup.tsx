@@ -2,7 +2,7 @@
 // ABOUTME: Shows automatic backup status, live progress, and every backup in the account.
 import dayjs from "dayjs";
 import { useCallback, useEffect, useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Label,
@@ -13,6 +13,7 @@ import {
   XStack,
   YStack,
 } from "tamagui";
+import { BackupPaywall } from "../components/BackupPaywall";
 import { Icon, StyledButton, StyledText } from "../components/Themed";
 import { logError } from "../utils/errors";
 import {
@@ -26,12 +27,15 @@ import {
   backUpNow,
   getBackups,
   getErrorMessage,
+  refreshSubscription,
   removeBackup,
   restoreAndReload,
   setAutoBackupEnabled,
   useBackupActivity,
 } from "../utils/icloudBackupRuntime";
 import { useFixExpoRouter3NavigationTitle } from "../utils/router";
+
+const ManageSubscriptionsUrl = "https://apps.apple.com/account/subscriptions";
 
 function formatDate(date: string) {
   return dayjs(date).format("MMM D, YYYY h:mm A");
@@ -61,7 +65,7 @@ function getProgressText({ stage, completed, total }: BackupProgress) {
 
 export default function BackupScreen() {
   const insets = useSafeAreaInsets();
-  const { status, progress } = useBackupActivity();
+  const { status, subscription, progress } = useBackupActivity();
   const [listing, setListing] = useState<BackupListing | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [isWorking, setIsWorking] = useState(false);
@@ -83,6 +87,7 @@ export default function BackupScreen() {
 
   useEffect(() => {
     void refresh();
+    refreshSubscription().catch(logError);
   }, [refresh]);
 
   async function run(failureTitle: string, action: () => Promise<void>) {
@@ -131,7 +136,7 @@ export default function BackupScreen() {
       "Restore this backup?",
       `Everything in Gather on this device will be replaced with the backup from ${formatDate(
         backup.createdAt,
-      )}. Your current library is backed up first, and daily backups will be on afterwards. Items you synced to Are.na after this backup may be added there again.`,
+      )}. Your current library is backed up first. Items you synced to Are.na after this backup may be added there again.`,
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -169,56 +174,70 @@ export default function BackupScreen() {
       }}
     >
       <YStack gap="$4">
-        <YStack
-          backgroundColor="$background"
-          borderRadius="$4"
-          paddingVertical="$3"
-          paddingHorizontal="$5"
-          gap="$2"
-        >
-          <XStack alignItems="center" justifyContent="space-between" gap="$3">
-            <Label fontSize="$4" color="$color">
-              Back up every day
-            </Label>
-            <Switch
-              theme="blue"
-              checked={status.enabled}
-              size="$1"
-              onCheckedChange={setAutoBackupEnabled}
-              native
-            >
-              <Switch.Thumb />
-            </Switch>
-          </XStack>
-          <StyledText fontSize="$small" metadata>
-            Saves your blocks, collections, photos, and settings to your own
-            iCloud when you open Gather. Your Are.na login isn't included, so
-            you'll need to log in again on a new phone.
-          </StyledText>
-          <StyledText fontSize="$small" metadata>
-            {status.lastBackupAt
-              ? `Last backup: ${formatDate(status.lastBackupAt)}`
-              : "No backup from this device yet"}
-          </StyledText>
-          {Boolean(listing?.filesWaitingToUpload) && (
+        {!subscription && <BackupPaywall />}
+        {subscription && (
+          <YStack
+            backgroundColor="$background"
+            borderRadius="$4"
+            paddingVertical="$3"
+            paddingHorizontal="$5"
+            gap="$2"
+          >
+            <XStack alignItems="center" justifyContent="space-between" gap="$3">
+              <Label fontSize="$4" color="$color">
+                Back up every day
+              </Label>
+              <Switch
+                theme="blue"
+                checked={status.enabled}
+                size="$1"
+                onCheckedChange={setAutoBackupEnabled}
+                native
+              >
+                <Switch.Thumb />
+              </Switch>
+            </XStack>
             <StyledText fontSize="$small" metadata>
-              iOS is still uploading {listing?.filesWaitingToUpload} files.
+              Saves your blocks, collections, photos, and settings to your own
+              iCloud when you open Gather. Your Are.na login isn't included, so
+              you'll need to log in again on a new phone.
             </StyledText>
-          )}
-          {status.lastError && (
-            <StyledText fontSize="$small" color="$red10">
-              Last attempt failed: {status.lastError}
+            <StyledText fontSize="$small" metadata>
+              {status.lastBackupAt
+                ? `Last backup: ${formatDate(status.lastBackupAt)}`
+                : "No backup from this device yet"}
             </StyledText>
-          )}
-        </YStack>
+            {Boolean(listing?.filesWaitingToUpload) && (
+              <StyledText fontSize="$small" metadata>
+                iOS is still uploading {listing?.filesWaitingToUpload} files.
+              </StyledText>
+            )}
+            {status.lastError && (
+              <StyledText fontSize="$small" color="$red10">
+                Last attempt failed: {status.lastError}
+              </StyledText>
+            )}
+            <StyledText
+              fontSize="$small"
+              link
+              onPress={() => void Linking.openURL(ManageSubscriptionsUrl)}
+            >
+              Manage subscription
+            </StyledText>
+          </YStack>
+        )}
 
-        <StyledButton
-          onPress={handleBackUp}
-          disabled={isBusy}
-          icon={isBusy ? <Spinner size="small" /> : <Icon name="cloud-upload" />}
-        >
-          {progress ? getProgressText(progress) : "Back Up Now"}
-        </StyledButton>
+        {(subscription || progress) && (
+          <StyledButton
+            onPress={handleBackUp}
+            disabled={isBusy || !subscription}
+            icon={
+              isBusy ? <Spinner size="small" /> : <Icon name="cloud-upload" />
+            }
+          >
+            {progress ? getProgressText(progress) : "Back Up Now"}
+          </StyledButton>
+        )}
 
         <YStack gap="$2">
           <XStack alignItems="center" justifyContent="space-between">
