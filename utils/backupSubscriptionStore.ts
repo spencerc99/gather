@@ -20,6 +20,8 @@ function toSubscription(transaction: TransactionSk2): BackupSubscription {
   };
 }
 
+const ContributionProductPattern = /^SUPPORT(\d+)$/;
+
 /** The native module only answers for products it has loaded. */
 async function loadProducts(productIds: string[]) {
   const products = (await requireStoreKit().getItems(productIds)).filter(
@@ -33,10 +35,37 @@ async function loadProducts(productIds: string[]) {
 
 export const subscriptionStore: SubscriptionStore = {
   async getOffers(productIds) {
-    return (await loadProducts(productIds)).map((product) => ({
-      productId: String(product.id),
-      localizedPrice: product.displayPrice,
-    }));
+    const products = await loadProducts(productIds);
+    // Apple allows one introductory price per person across the whole group.
+    const canUseIntroPrice = await requireStoreKit().isEligibleForIntroOffer(
+      products[0].subscription.subscriptionGroupID,
+    );
+    return products.map(({ id, displayPrice, subscription }) => {
+      const intro = canUseIntroPrice ? subscription.introductoryOffer : null;
+      return {
+        productId: String(id),
+        yearlyPrice: displayPrice,
+        firstYear: intro
+          ? {
+              price: intro.displayPrice,
+              isFree: intro.paymentMode === "freeTrial",
+            }
+          : null,
+      };
+    });
+  },
+
+  async getContributions() {
+    // Includes contributions only on iOS 18 and later, where Info.plist's
+    // SKIncludeConsumableInAppPurchaseHistory applies.
+    const transactions = await requireStoreKit().getAvailableItems(
+      false,
+      false,
+    );
+    return transactions.flatMap(({ productID, revocationDate }) => {
+      const match = ContributionProductPattern.exec(productID);
+      return match && !revocationDate ? [{ price: Number(match[1]) }] : [];
+    });
   },
 
   async getActiveSubscriptions(productIds) {

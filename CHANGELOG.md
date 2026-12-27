@@ -6,7 +6,7 @@ All notable changes to Gather will be documented in this file.
 
 ### Added
 
-- **iCloud Backup**: Back up your collections, photos, and settings to your own iCloud, automatically once a day or whenever you like, and restore them on a new phone. Backing up needs a yearly subscription; restoring is always free.
+- **iCloud Backup**: Back up your collections, photos, and settings to your own iCloud, automatically once a day or whenever you like, and restore them on a new phone. Backing up needs a yearly subscription, with past contributions credited toward the first year; restoring is always free.
 - **Sync New Collections to Are.na**: Optional setting that creates and links a private Are.na channel for every new collection. Offline creations are linked once you're back online.
 
 ### Fixed

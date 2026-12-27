@@ -1,13 +1,15 @@
-// ABOUTME: Verifies who counts as a backup subscriber, online and offline, and which price they see.
+// ABOUTME: Verifies who counts as a backup subscriber, online and offline, and how contributions lower the first year.
 // ABOUTME: Uses an in-memory App Store in place of StoreKit.
 import { describe, expect, it } from "@jest/globals";
 import {
-  BackupContributorProductId,
+  BackupOffer,
   BackupProductId,
+  BackupProductIds,
   BackupSubscription,
   SubscriptionStore,
   checkSubscription,
   getBackupOffer,
+  getContributedTotal,
 } from "./backupSubscription";
 
 const now = new Date("2027-01-10T00:00:00Z");
@@ -19,14 +21,16 @@ const subscribed = (expiresAt: number): BackupSubscription => ({
 
 function createStore(
   active: BackupSubscription[] | "offline",
-  offerIds = [BackupProductId, BackupContributorProductId],
+  offerIds = BackupProductIds,
 ): SubscriptionStore {
   return {
     getOffers: async () =>
-      offerIds.map((productId) => ({
+      offerIds.map((productId): BackupOffer => ({
         productId,
-        localizedPrice: productId === BackupProductId ? "$36" : "$30",
+        yearlyPrice: "$36",
+        firstYear: null,
       })),
+    getContributions: async () => [],
     getActiveSubscriptions: async () => {
       if (active === "offline") throw new Error("offline");
       return active;
@@ -64,15 +68,36 @@ describe("checkSubscription", () => {
 });
 
 describe("getBackupOffer", () => {
-  it("gives contributors the lower price", async () => {
-    const store = createStore([]);
-    expect((await getBackupOffer(store, false)).localizedPrice).toBe("$36");
-    expect((await getBackupOffer(store, true)).localizedPrice).toBe("$30");
+  it.each([
+    [0, "CLOUD_BACKUP_ANNUAL"],
+    [3, "CLOUD_BACKUP_ANNUAL_CREDIT_3"],
+    [13, "CLOUD_BACKUP_ANNUAL_CREDIT_13"],
+    [16, "CLOUD_BACKUP_ANNUAL_CREDIT_18"],
+    [33, "CLOUD_BACKUP_ANNUAL_CREDIT_33"],
+    [36, "CLOUD_BACKUP_ANNUAL_CREDIT_36"],
+    [100, "CLOUD_BACKUP_ANNUAL_CREDIT_36"],
+  ])("credits at least the $%i contributed", async (contributed, productId) => {
+    const offer = await getBackupOffer(createStore([]), contributed);
+    expect(offer.productId).toBe(productId);
   });
 
   it("fails clearly when the product is not on sale", async () => {
-    await expect(getBackupOffer(createStore([], []), false)).rejects.toThrow(
+    await expect(getBackupOffer(createStore([], []), 0)).rejects.toThrow(
       "isn't available",
     );
+  });
+});
+
+describe("getContributedTotal", () => {
+  const amounts = (...prices: number[]) => prices.map((price) => ({ price }));
+
+  it("counts a contribution seen by both sources once", () => {
+    expect(getContributedTotal(amounts(13), amounts(13))).toBe(13);
+  });
+
+  it("keeps contributions only one source knows about", () => {
+    expect(getContributedTotal(amounts(3, 9), [])).toBe(12);
+    expect(getContributedTotal([], amounts(6, 6))).toBe(12);
+    expect(getContributedTotal(amounts(3, 13), amounts(13, 13))).toBe(29);
   });
 });
