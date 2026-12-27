@@ -5,12 +5,15 @@ import * as Sharing from "expo-sharing";
 import dayjs from "dayjs";
 import { zip } from "react-native-zip-archive";
 import * as FileSystem from "expo-file-system";
-import { getItem, setItem, useStickyValue } from "../utils/mmkv";
+import {
+  LatestExportKey,
+  getItem,
+  setItem,
+  useStickyValue,
+} from "../utils/mmkv";
 import { PHOTOS_FOLDER } from "../utils/blobs";
 import { useFixExpoRouter3NavigationTitle } from "../utils/router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const LatestExportKey = "latestExport";
 
 interface LatestExportInfo {
   path: string;

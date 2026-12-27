@@ -12,6 +12,7 @@ interface LastSyncedRemoteInfo {
 }
 export const CollectionToReviewKey = "collectionToReview";
 export const ContributionsKey = "contributions";
+export const LatestExportKey = "latestExport";
 export const ArenaUpdatedBlocksKey = "arenaUpdatedBlocks";
 export const ArenaUpdatedChannelsKey = "arenaUpdatedChannels";
 // Local collection ids still waiting on an auto-created Are.na channel.

@@ -2,7 +2,7 @@ import { usePathname } from "expo-router";
 import { getItem, setItem } from "./mmkv";
 import { createContext } from "react";
 
-const ErrorStorageKey = "errors";
+export const ErrorStorageKey = "errors";
 const MaxErrorWindow = 50;
 
 interface ErrorInfo {

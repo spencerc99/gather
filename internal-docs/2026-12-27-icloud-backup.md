@@ -1,0 +1,40 @@
+# iCloud backup
+
+Backs up Gather to the user's own iCloud and restores it. It is backup and restore, not live sync between devices. It replaces the approach in PR #42.
+
+## What is stored
+
+Files live in the app's private iCloud container (`iCloud.net.tiny-inter.gather`), hidden from the Files app:
+
+- `GatherBackup/media/…`: one copy of each file in `blobs/`, shared by all backups. Only new files are copied each time.
+- `GatherBackup/snapshots/<id>/database.db`: a consistent SQLite copy made with `VACUUM INTO`.
+- `GatherBackup/snapshots/<id>/manifest.json`: written last, so an interrupted backup is never listed. Includes the media list, settings, user info, and Are.na cursors from MMKV.
+
+The Are.na token stays in the Keychain and is not backed up.
+
+## Rules
+
+- With daily backup on, one runs when the app is opened and the last is over 24 hours old. A failed attempt waits an hour.
+- Each device keeps its 7 newest backups. Media is deleted only when no readable backup needs it, and never while any backup is unreadable.
+- Restore replaces the library. Everything is downloaded and checked first, the current library is backed up, and then the app restarts.
+
+## Known limits
+
+- Blocks pushed to Are.na after a backup was taken look unsynced once that backup is restored, so they can be pushed again as duplicates.
+- "Backed up" means the files are in the iCloud container. iOS uploads them on its own schedule; the backup screen shows how many are waiting.
+
+## Code
+
+- `utils/icloudBackup.ts`: the rules, with tests in `utils/icloudBackup.test.ts`.
+- `utils/icloudBackupRuntime.ts`: SQLite, MMKV, and file access.
+- `modules/gather-icloud`: the local native module. `react-native-cloud-storage` was not used because 2.x cannot see backups that a new phone has not downloaded yet, and 3.x needs the New Architecture, which Gather has off.
+
+## Release setup
+
+The app ID needs the iCloud capability and container. Run one interactive `eas build -p ios` while signed in to Apple so EAS can add them and refresh the provisioning profile. Existing non-interactive builds fail signing until then.
+
+## Device checks
+
+1. Open `/dev?sqliteTest=1` and look for "database backup and restore".
+2. Back up, delete a block, restore, and confirm the block and its photo return.
+3. Delete and reinstall Gather, then choose "Restore from iCloud" on the first intro screen.

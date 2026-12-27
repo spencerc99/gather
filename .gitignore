@@ -40,9 +40,9 @@ yarn-error.*
 expo-env.d.ts
 # @end expo-cli
 
-# native code that is generated
-ios
-android
+# native code that is generated (root only, modules/ holds our own native code)
+/ios
+/android
 
 # local builds
 builds/*.ipa

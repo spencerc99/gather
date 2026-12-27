@@ -324,6 +324,18 @@ export default function ProfileScreen() {
             Export Data
           </LinkButton>
         </XStack>
+        <XStack gap="$2">
+          <LinkButton
+            href="/backup"
+            justifyContent="flex-start"
+            theme="gray"
+            flex={1}
+            width="100%"
+            icon={<Icon name="cloud" />}
+          >
+            iCloud Backup
+          </LinkButton>
+        </XStack>
 
         {/* TODO: select a channel to send? */}
         {/* <StyledButton justifyContent="flex-start">
