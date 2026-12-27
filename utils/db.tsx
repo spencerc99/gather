@@ -1,7 +1,12 @@
 // ABOUTME: Provides Basket's local SQLite data access and React query bindings.
 // ABOUTME: Stores blocks, collections, and their connections while syncing remote sources.
 import { InteractionManager, Platform } from "react-native";
-import { getBlockSearchFilter } from "./blockSearch";
+import {
+  getBlockSearchFilter,
+  getBlockSearchOrder,
+  getCollectionSearchFilter,
+  getSearchTerms,
+} from "./blockSearch";
 import {
   InfiniteData,
   QueryClient,
@@ -96,7 +101,6 @@ import { ensure, ensureUnreachable } from "./react";
 import { NetworkContext } from "./network";
 import { getCreatedByForRemote } from "./remote";
 import {
-  getEscapedSearchString,
   mapBlockContentToPath,
   mapDbBlockToBlock,
   mapSnakeCaseToCamelCaseProperties,
@@ -199,7 +203,7 @@ function chunkArray<T>(arr: T[], chunkSize: number): T[][] {
 }
 
 export const BlockSelectLimit = 15;
-const CollectionSelectLimit = 15;
+export const CollectionSelectLimit = 15;
 
 interface GetBlocksOptions {
   page?: number | null;
@@ -208,8 +212,9 @@ interface GetBlocksOptions {
   sortType?: SortType;
   seed?: number;
   search?: string;
+  blockType?: BlockType;
 }
-type GetCollectionsOptions = GetBlocksOptions;
+type GetCollectionsOptions = Omit<GetBlocksOptions, "blockType">;
 interface ArenaCollectionInfo {
   collectionId: string;
   channelId: string;
@@ -1235,23 +1240,35 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
     sortType = SortType.Created,
     seed,
     search,
+    blockType,
   }: GetBlocksOptions = {}) => {
-    const { clause, params } = getBlockSearchFilter(search);
+    const filter = getBlockSearchFilter(search);
+    const searchOrder =
+      search && getSearchTerms(search).length > 0
+        ? getBlockSearchOrder(search)
+        : null;
     return {
-      params,
+      params: [
+        ...(blockType ? [blockType] : []),
+        ...filter.params,
+        ...(searchOrder?.params ?? []),
+      ],
       sql: `${SelectBlockSql}
     WHERE deletion_timestamp IS NULL${
       whereClause ? ` AND ${whereClause}` : ""
-    }${clause}
-    ${getBlockSortClause(
-      sortType,
-      {
-        remoteConnectedAt: "block_connections.remote_connected_at",
-        connectedAt: "NULL",
-        lastConnectedAt: "block_connections.last_connected_at",
-      },
-      { seed },
-    )}
+    }${blockType ? " AND blocks.type = ?" : ""}${filter.clause}
+    ${
+      searchOrder?.clause ??
+      getBlockSortClause(
+        sortType,
+        {
+          remoteConnectedAt: "block_connections.remote_connected_at",
+          connectedAt: "NULL",
+          lastConnectedAt: "block_connections.last_connected_at",
+        },
+        { seed },
+      )
+    }
     ${
       page === null
         ? ""
@@ -1266,6 +1283,7 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
     sortType = SortType.Created,
     seed,
     search,
+    blockType,
   }: GetBlocksOptions = {}): Promise<Block[]> {
     const { sql, params } = SelectBlocksSql({
       page,
@@ -1273,6 +1291,7 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
       seed,
       whereClause,
       search,
+      blockType,
     });
     const rows = await db.getAllAsync<any>(sql, params);
     try {
@@ -1357,15 +1376,15 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
     if (whereClause) {
       whereConditions.push(whereClause);
     }
-    if (search) {
-      const escapedSearch = getEscapedSearchString(search);
-      whereConditions.push(
-        `(collections.title LIKE ${escapedSearch} OR collections.description LIKE ${escapedSearch})`,
-      );
+    const { clause: searchClause, params } = getCollectionSearchFilter(search);
+    if (searchClause) {
+      whereConditions.push(searchClause);
     }
     const compositeWhereClause = whereConditions.join(" AND ");
 
-    return `
+    return {
+      params,
+      sql: `
           ${SelectCollectionInfoSql(compositeWhereClause)}
           ${SelectCollectionsSortTypeToClause(sortType, { seed })}
           ${
@@ -1374,7 +1393,8 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
               : `LIMIT ${CollectionSelectLimit} OFFSET ${
                   page * CollectionSelectLimit
                 }`
-          };`;
+          };`,
+    };
   };
 
   async function getCollections({
@@ -1385,15 +1405,14 @@ export function DatabaseProvider({ children }: PropsWithChildren<{}>) {
     search,
   }: GetCollectionsOptions = {}): Promise<Collection[]> {
     try {
-      const rows = await db.getAllAsync<any>(
-        `${SelectCollectionsSql({
-          page,
-          whereClause,
-          sortType,
-          seed,
-          search,
-        })};`,
-      );
+      const { sql, params } = SelectCollectionsSql({
+        page,
+        whereClause,
+        sortType,
+        seed,
+        search,
+      });
+      const rows = await db.getAllAsync<any>(sql, params);
 
       return rows.map((collection) => {
         return mapDbCollectionToCollection(collection);
@@ -3316,55 +3335,6 @@ export function useCollections({
     isLoading,
     debouncedFetchMoreCollections,
     isFetchingNextPage,
-  };
-}
-
-// Full-text-ish search across blocks (title, description, and text content).
-export function useBlockSearch(searchValue: string) {
-  const { getBlocks } = useContext(DatabaseContext);
-  const debouncedSearch = useDebounceValue(searchValue, 300);
-  const trimmedSearch = (debouncedSearch || "").trim();
-
-  const {
-    data,
-    isLoading,
-    isFetching,
-    isFetchingNextPage,
-    fetchNextPage,
-    hasNextPage,
-  } = useInfiniteQuery({
-    queryKey: ["blocks", { search: trimmedSearch }],
-    queryFn: async ({ pageParam: page, queryKey }) => {
-      const [_, { search }] = queryKey as [string, { search: string }];
-      const blocks = await getBlocks({ page, search });
-      return {
-        blocks,
-        nextId: blocks.length < BlockSelectLimit ? null : page + 1,
-        previousId: page === 0 ? null : page - 1,
-      };
-    },
-    initialPageParam: 0,
-    getPreviousPageParam: (firstPage) => firstPage?.previousId ?? undefined,
-    getNextPageParam: (lastPage) => lastPage?.nextId ?? undefined,
-    enabled: trimmedSearch.length > 0,
-  });
-
-  const blocks = useMemo(() => data?.pages.flatMap((p) => p.blocks), [data]);
-
-  const fetchMore = useCallback(() => {
-    if (isFetchingNextPage || !hasNextPage) {
-      return;
-    }
-    fetchNextPage();
-  }, [isFetchingNextPage, hasNextPage, fetchNextPage]);
-
-  return {
-    blocks: trimmedSearch.length > 0 ? blocks : undefined,
-    isLoading: isLoading && trimmedSearch.length > 0,
-    isFetching,
-    isFetchingNextPage,
-    fetchMore,
-    hasSearch: trimmedSearch.length > 0,
   };
 }
 

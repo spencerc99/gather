@@ -2,6 +2,7 @@
 // ABOUTME: Keeps the active collection and feed ordering available to the text feed.
 import { Tabs, Stack } from "expo-router";
 import { XStack, YStack } from "tamagui";
+import { HeaderIcon } from "../app/(tabs)/_layout";
 import { CollectionDetailsHeaderLink } from "../app/collection/[id]";
 import { TextForageView } from "../components/TextForageView";
 import { useEffect, useState } from "react";
@@ -12,8 +13,12 @@ import { SortType } from "../utils/dataTypes";
 
 export function ChatDetailView({
   initialCollectionId,
+  openedAt,
 }: {
   initialCollectionId: string | null;
+  // Changes each time a link opens a collection, so that opening the same one
+  // again still switches back to it.
+  openedAt?: string;
 }) {
   const [selectedCollection, setSelectedCollection] = useState<string | null>(
     initialCollectionId
@@ -22,7 +27,7 @@ export function ChatDetailView({
 
   useEffect(() => {
     setSelectedCollection(initialCollectionId);
-  }, [initialCollectionId]);
+  }, [initialCollectionId, openedAt]);
 
   const { data: totalBlocks = 0 } = useTotalBlockCount();
   const { data: collection } = useCollection(selectedCollection ?? undefined);
@@ -87,6 +92,7 @@ export function ChatDetailView({
                     <StyledText metadata>{sortLabel}</StyledText>
                   </XStack>
                 </TouchableOpacity>
+                <HeaderIcon href="/search" icon="search" />
                 {selectedCollection !== null && (
                   <CollectionDetailsHeaderLink id={selectedCollection} />
                 )}
